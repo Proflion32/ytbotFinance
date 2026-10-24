@@ -1,0 +1,282 @@
+"""Manim scenes, one per planned scene. Vertical 9:16 frame (4.5 x 8 units).
+Visuals live in y in [-2.3, 3.6]; the bottom band is reserved for captions."""
+import re
+import textwrap
+from pathlib import Path
+
+import numpy as np
+from manim import (BOLD, DOWN, LEFT, RIGHT, UP, Axes, Create, DashedVMobject, Dot, FadeIn,
+                   GrowFromEdge, LaggedStart, Line, MathTex, Rectangle, Scene, Text, ValueTracker, VGroup,
+                   Write, always_redraw, linear, smooth, tempconfig)
+
+from . import config, finance
+
+C = config
+FW = 3.9  # max content width
+
+
+# ---------------- helpers ----------------
+def txt(s, size=24, color=C.FG, bold=False, **kw):
+    return Text(s, font=C.FONT, font_size=size, color=color, weight=BOLD if bold else "NORMAL", **kw)
+
+
+def rich(text, size=40, chars=14, color=C.FG):
+    nbsp = " "  # textwrap only breaks on ASCII whitespace, so highlighted phrases stay on one line
+    highlights = [h.strip().replace(" ", nbsp) for h in re.findall(r"\*([^*]+)\*", text)]
+    plain = re.sub(r"\*([^*]+)\*", lambda m: m.group(1).strip().replace(" ", nbsp), text).replace("*", "")
+    wrapped = textwrap.fill(plain, chars)
+    t2c = {h: C.GOLD for h in highlights if h and h in wrapped}
+    m = Text(wrapped, font=C.FONT, font_size=size, color=color, weight=BOLD, t2c=t2c, line_spacing=0.85)
+    if m.width > FW:
+        m.scale_to_fit_width(FW)
+    return m
+
+
+def fit(m, w=FW):
+    if m.width > w:
+        m.scale_to_fit_width(w)
+    return m
+
+
+def short_money(v):
+    return finance.money(v)
+
+
+class SpecScene(Scene):
+    def __init__(self, spec: dict, dur: float, **kw):
+        self.spec, self.dur = spec, dur
+        super().__init__(**kw)
+
+    # every builder must stay within self.dur; leftover time is filled with a hold
+    def construct(self):
+        s = self.spec
+        if s.get("title") and s["type"] not in ("hook", "outro"):
+            self.add(fit(txt(s["title"].upper(), 18, C.MUTED, bold=True)).move_to(UP * 3.45))
+        getattr(self, f"b_{s['type']}")(s, self.dur)
+        left = self.dur - self.renderer.time
+        if left > 1 / C.FPS:
+            self.wait(left)
+
+    def rt(self, frac, lo=0.3, hi=4.0):
+        return float(np.clip(self.dur * frac, lo, hi))
+
+    # ---------------- text scenes ----------------
+    def b_hook(self, s, dur):
+        m = rich(s["text"], 46, 13).move_to(UP * 0.8)
+        self.play(FadeIn(m, shift=UP * 0.3, scale=0.92), run_time=self.rt(0.15, 0.3, 0.6))
+
+    def b_point(self, s, dur):
+        m = rich(s["text"], 36, 16).move_to(UP * 0.8)
+        bar = Line(LEFT * 0.8, RIGHT * 0.8, color=C.ACCENT, stroke_width=8).next_to(m, DOWN, buff=0.35)
+        self.play(FadeIn(m, shift=UP * 0.2), run_time=self.rt(0.15, 0.3, 0.6))
+        self.play(Create(bar), run_time=self.rt(0.1, 0.3, 0.5))
+
+    def b_outro(self, s, dur):
+        m = rich(s.get("text") or "One money idea a day.", 38, 15).move_to(UP * 0.6)
+        self.play(FadeIn(m, scale=0.9), run_time=self.rt(0.2, 0.3, 0.7))
+
+    # ---------------- equations ----------------
+    def b_equation(self, s, dur):
+        eq = fit(MathTex(s["latex"], font_size=58, color=C.FG)).move_to(UP * 1.6)
+        self.play(Write(eq), run_time=self.rt(0.35, 0.8, 2.5))
+        rows = VGroup()
+        for sym, meaning in s.get("legend", []):
+            try:
+                symm = MathTex(sym, font_size=40, color=C.GOLD)
+            except Exception:
+                symm = txt(sym, 26, C.GOLD, bold=True)
+            rows.add(VGroup(symm, txt(f"= {meaning}", 22, C.FG)).arrange(RIGHT, buff=0.2))
+        if len(rows):
+            rows.arrange(DOWN, aligned_edge=LEFT, buff=0.28)
+            fit(rows).next_to(eq, DOWN, buff=0.6)
+            self.play(LaggedStart(*[FadeIn(r, shift=RIGHT * 0.2) for r in rows], lag_ratio=0.5),
+                      run_time=self.rt(0.35, 0.6, 3.0))
+
+    # ---------------- calculators ----------------
+    def b_growth(self, s, dur):
+        p, res = s["params"], s["result"]
+        P, r, Y, M = p["principal"], p["rate"], p["years"], p["monthly"]
+        f = lambda x: finance.growth_value(P, r, x, M)
+        ymax = max(res["final"], res["contributed"]) * 1.08
+        ax = Axes(x_range=[0, Y, max(Y / 4, 1)], y_range=[0, ymax, ymax / 4], x_length=3.7, y_length=2.9,
+                  tips=False, axis_config={"color": C.MUTED, "stroke_width": 2, "include_ticks": False}
+                  ).move_to(DOWN * 0.55)
+        labels = VGroup(txt("0", 16, C.MUTED).next_to(ax.c2p(0, 0), DOWN, buff=0.12),
+                        txt(f"{Y} yrs", 16, C.MUTED).next_to(ax.c2p(Y, 0), DOWN, buff=0.12))
+        parts = ([f"{short_money(P)} start"] if P else []) + ([f"{short_money(M)}/mo"] if M else [])
+        info = txt(" + ".join(parts) + f" at {finance.pct(r, 2)}", 18, C.MUTED)
+        fit(info).next_to(ax, UP, buff=0.25)
+        put_in = DashedVMobject(ax.plot(lambda x: P + 12 * M * x, x_range=[0, Y], color=C.MUTED, stroke_width=3),
+                                num_dashes=30)
+        t = ValueTracker(0.001)
+        curve = always_redraw(lambda: ax.plot(f, x_range=[0, max(t.get_value(), 0.001)],
+                                              color=C.ACCENT, stroke_width=6))
+        counter = always_redraw(lambda: fit(txt(short_money(f(t.get_value())), 50, C.GOLD, bold=True))
+                                .move_to(UP * 2.55))
+        self.play(FadeIn(ax), FadeIn(labels), FadeIn(info), run_time=0.4)
+        self.add(curve, counter)
+        self.play(Create(put_in), t.animate.set_value(Y), run_time=self.rt(0.6, 1.5, 6.0), rate_func=linear)
+        tag = txt(f"you put in {short_money(res['contributed'])}", 18, C.MUTED).next_to(counter, DOWN, buff=0.12)
+        self.play(FadeIn(tag), run_time=0.3)
+
+    def b_compare_growth(self, s, dur):
+        items = s["result"]["items"]
+        top = max(i["final"] for i in items)
+        colors = [C.ACCENT, C.BLUE, C.GOLD]
+        rows = VGroup()
+        for k, it in enumerate(items):
+            lab = txt(f"{it['label']}  ({finance.pct(it['rate'], 2)}, {it['years']} yrs)", 20, C.FG, bold=True)
+            bar = Rectangle(width=max(3.1 * it["final"] / top, 0.05), height=0.42, fill_color=colors[k],
+                            fill_opacity=1, stroke_width=0)
+            val = txt(short_money(it["final"]), 22, colors[k], bold=True)
+            rows.add(VGroup(fit(lab), bar, val))
+        for r in rows:
+            r[0].align_to(r[1], LEFT)
+        y = 2.6
+        for r in rows:
+            r[0].move_to([-1.95 + r[0].width / 2, y, 0])
+            r[1].move_to([-1.95 + r[1].width / 2, y - 0.45, 0])
+            r[2].next_to(r[1], DOWN, buff=0.12).align_to(r[1], LEFT)
+            y -= 1.4
+        self.play(*[FadeIn(r[0]) for r in rows], run_time=0.4)
+        self.play(*[GrowFromEdge(r[1], LEFT) for r in rows], run_time=self.rt(0.35, 1.0, 3.0))
+        self.play(*[FadeIn(r[2], shift=UP * 0.1) for r in rows], run_time=0.4)
+        gap = txt(f"Gap: {short_money(s['result']['gap'])}", 26, C.GOLD, bold=True).move_to(DOWN * 1.75)
+        self.play(FadeIn(gap, scale=1.1), run_time=0.4)
+
+    def b_loan(self, s, dur):
+        p, res = s["params"], s["result"]
+        head = txt(f"{short_money(p['principal'])} at {finance.pct(p['rate'], 2)} for {p['years']:g} yrs", 20, C.MUTED)
+        fit(head).move_to(UP * 2.95)
+        pay_l = txt("Monthly payment", 20, C.FG).move_to(UP * 2.3)
+        pay = txt(short_money(res["payment"]), 52, C.GOLD, bold=True).move_to(UP * 1.6)
+        total = res["total_paid"]
+        w_p = min(max(3.8 * p["principal"] / total, 0.02), 3.78)
+        bar_p = Rectangle(width=w_p, height=0.55, fill_color=C.BLUE, fill_opacity=1, stroke_width=0)
+        bar_i = Rectangle(width=3.8 - w_p, height=0.55, fill_color=C.RED, fill_opacity=1, stroke_width=0)
+        bars = VGroup(bar_p, bar_i).arrange(RIGHT, buff=0).move_to(DOWN * 0.1)
+        leg = VGroup(
+            VGroup(txt("Borrowed", 18, C.BLUE, bold=True), txt(short_money(p["principal"]), 24, C.FG, bold=True)
+                   ).arrange(DOWN, buff=0.08),
+            VGroup(txt("Interest", 18, C.RED, bold=True), txt(short_money(res["interest"]), 24, C.FG, bold=True)
+                   ).arrange(DOWN, buff=0.08),
+        ).arrange(RIGHT, buff=1.0).next_to(bars, DOWN, buff=0.35)
+        tot = txt(f"Total paid: {short_money(total)}", 24, C.GOLD, bold=True).next_to(leg, DOWN, buff=0.4)
+        self.play(FadeIn(head), FadeIn(pay_l), FadeIn(pay, scale=1.2), run_time=self.rt(0.15, 0.4, 0.8))
+        self.play(GrowFromEdge(bar_p, LEFT), run_time=self.rt(0.15, 0.4, 1.0))
+        self.play(GrowFromEdge(bar_i, LEFT), run_time=self.rt(0.2, 0.5, 1.5))
+        self.play(FadeIn(leg), FadeIn(fit(tot)), run_time=0.4)
+
+    def b_rule72(self, s, dur):
+        r, res = s["params"]["rate"], s["result"]
+        rate_txt = f"{r * 100:g}"
+        eq = fit(MathTex(r"\frac{72}{" + rate_txt + r"} \approx " + f"{res['approx']:.1f}",
+                         font_size=80, color=C.FG)).move_to(UP * 1.4)
+        sub = txt("years to double your money", 22, C.MUTED).next_to(eq, DOWN, buff=0.35)
+        exact = txt(f"Exact answer: {res['exact']:.1f} years", 22, C.GOLD, bold=True).next_to(sub, DOWN, buff=0.6)
+        self.play(Write(eq), run_time=self.rt(0.3, 0.8, 2.0))
+        self.play(FadeIn(sub), run_time=0.4)
+        self.play(FadeIn(exact, shift=UP * 0.1), run_time=0.4)
+
+    def b_inflation(self, s, dur):
+        p, res = s["params"], s["result"]
+        A, r, Y = p["amount"], p["rate"], p["years"]
+        head = fit(txt(f"{short_money(A)} after {Y} years of {finance.pct(r, 2)} inflation", 20, C.MUTED)).move_to(UP * 2.9)
+        t = ValueTracker(0)
+        val = lambda: A / (1 + r) ** t.get_value()
+        counter = always_redraw(lambda: txt(short_money(val()), 58, C.RED, bold=True).move_to(UP * 1.9))
+        base = Rectangle(width=3.6, height=0.6, stroke_color=C.MUTED, stroke_width=2).move_to(UP * 0.5)
+        left_x = base.get_left()[0]
+        fill = always_redraw(lambda: Rectangle(width=max(3.6 * val() / A, 0.02), height=0.6, fill_color=C.RED,
+                                               fill_opacity=1, stroke_width=0
+                                               ).move_to([left_x + 1.8 * val() / A, 0.5, 0]))
+        cap = txt("of buying power left", 20, C.FG).next_to(base, DOWN, buff=0.3)
+        self.play(FadeIn(head), FadeIn(base), FadeIn(cap), run_time=0.4)
+        self.add(fill, counter)
+        self.play(t.animate.set_value(Y), run_time=self.rt(0.55, 1.2, 5.0), rate_func=smooth)
+        lost = txt(f"-{finance.pct(res['lost_pct'], 0)}", 34, C.RED, bold=True).next_to(cap, DOWN, buff=0.35)
+        self.play(FadeIn(lost, scale=1.2), run_time=0.3)
+
+    # ---------------- real data ----------------
+    def _footer(self, src):
+        return fit(txt(src, 14, C.MUTED), 4.1).move_to(UP * 2.52)
+
+    def b_fred_chart(self, s, dur):
+        d = s["data"]
+        vals = d["values"]
+        lo, hi = min(vals), max(vals)
+        pad = (hi - lo) * 0.12 or 1
+        lo = min(lo - pad, 0) if d["unit"] == "%" and lo < pad * 3 else lo - pad
+        ax = Axes(x_range=[0, len(vals) - 1, max((len(vals) - 1) / 4, 1)], y_range=[lo, hi + pad, (hi + pad - lo) / 4],
+                  x_length=3.8, y_length=3.0, tips=False,
+                  axis_config={"color": C.MUTED, "stroke_width": 2, "include_ticks": False}).move_to(DOWN * 0.2)
+        title = fit(txt(d["label"], 22, C.FG, bold=True)).move_to(UP * 2.85)
+        line = ax.plot_line_graph(list(range(len(vals))), vals, line_color=C.ACCENT, add_vertex_dots=False,
+                                  stroke_width=5)
+        if d["unit"] == "%":
+            fmt = lambda v: f"{v:.1f}%"
+        elif d["unit"] == "$":
+            fmt = short_money
+        else:
+            fmt = lambda v: f"{v:,.0f}"
+        dot = Dot(ax.c2p(len(vals) - 1, vals[-1]), color=C.GOLD, radius=0.07)
+        latest = txt(fmt(vals[-1]), 30, C.GOLD, bold=True).next_to(dot, UP, buff=0.12)
+        latest.shift(LEFT * max(latest.get_right()[0] - 2.1, 0))  # keep inside the frame
+        # start value sits in the axis-label row ("2016: 1.5%"), where the line can never cross it
+        start_lbl = txt(f"{d['dates'][0][:4]}: {fmt(vals[0])}", 16, C.MUTED)
+        start_lbl.next_to(ax.c2p(0, lo), DOWN, buff=0.12).align_to(ax, LEFT)
+        end_lbl = txt(d["dates"][-1][:4], 16, C.MUTED).next_to(ax.c2p(len(vals) - 1, lo), DOWN, buff=0.12)
+        yrs = VGroup(start_lbl, end_lbl)
+        self.play(FadeIn(title), FadeIn(ax), FadeIn(yrs), FadeIn(self._footer(d["source"])), run_time=0.4)
+        self.play(Create(line), run_time=self.rt(0.55, 1.2, 5.0), rate_func=linear)
+        self.play(FadeIn(dot, scale=2), FadeIn(latest), run_time=0.35)
+
+    def b_sec_chart(self, s, dur):
+        d = s["data"]
+        vals = d["values"]
+        top, bot = max(max(vals), 0), min(min(vals), 0)
+        span = (top - bot) or 1
+        H = 2.6
+        base_y = -1.3 + H * (-bot / span)
+        title = fit(txt(d["label"], 22, C.FG, bold=True)).move_to(UP * 2.85)
+        n = len(vals)
+        w = 3.8 / n
+        bars, labels, years = VGroup(), VGroup(), VGroup()
+        for k, v in enumerate(vals):
+            h = max(H * abs(v) / span, 0.02)
+            x = -1.9 + w * (k + 0.5)
+            col = C.ACCENT if v >= 0 else C.RED
+            b = Rectangle(width=w * 0.7, height=h, fill_color=col, fill_opacity=1, stroke_width=0)
+            b.move_to([x, base_y + (h / 2 if v >= 0 else -h / 2), 0])
+            bars.add(b)
+            labels.add(fit(txt(finance.money_short(v), 17, C.FG, bold=True), w * 0.85)
+                       .next_to(b, UP if v >= 0 else DOWN, buff=0.08))
+            years.add(txt(d["labels"][k], 15, C.MUTED).move_to([x, -1.8, 0]))
+        axis = Line([-1.95, base_y, 0], [1.95, base_y, 0], color=C.MUTED, stroke_width=2)
+        self.play(FadeIn(title), FadeIn(axis), FadeIn(years), FadeIn(self._footer(d["source"])), run_time=0.4)
+        self.play(LaggedStart(*[GrowFromEdge(b, DOWN if v >= 0 else UP) for b, v in zip(bars, vals)],
+                              lag_ratio=0.25), run_time=self.rt(0.4, 1.0, 3.5))
+        self.play(FadeIn(labels), run_time=0.4)
+
+
+def render(spec: dict, dur: float, out_dir: Path, idx: int) -> Path:
+    settings = {
+        "media_dir": str(out_dir / "manim"),
+        "output_file": f"scene_{idx:02d}",
+        "pixel_width": C.WIDTH, "pixel_height": C.HEIGHT, "frame_rate": C.FPS,
+        "frame_height": 8.0, "frame_width": 4.5,
+        "background_color": C.BG,
+        "disable_caching": True, "verbosity": "ERROR", "progress_bar": "none",
+        "write_to_movie": True, "preview": False,
+    }
+    with tempconfig(settings):
+        try:
+            sc = SpecScene(spec, dur)
+            sc.render()
+        except Exception as e:
+            print(f"[scenes] scene {idx} ({spec.get('type')}) failed: {e}; using text fallback")
+            fb = {"type": "point", "title": spec.get("title", ""),
+                  "text": spec.get("title") or " ".join(spec.get("narration", "").split()[:8])}
+            sc = SpecScene(fb, dur)
+            sc.render()
+        return Path(sc.renderer.file_writer.movie_file_path)

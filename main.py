@@ -1,0 +1,125 @@
+"""Daily run: learn from past videos -> plan -> voice -> animate -> assemble -> upload -> log.
+
+  python main.py                     # full run (needs all secrets)
+  python main.py --dry-run           # everything except upload / history update
+  python main.py --plan sample_plan.json --dry-run   # skip the LLM, render a saved plan
+"""
+import argparse
+import datetime as dt
+import json
+import math
+import shutil
+import sys
+from pathlib import Path
+
+from bot import analytics, assemble, config, planner, scenes, tts
+
+
+def load_json(path, default):
+    try:
+        return json.loads(path.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
+
+
+def voice_all(scene_list, out):
+    """Voices every scene. If the main voice fails part-way, redo all scenes with the fallback
+    so a video never switches voices half-way through."""
+    engine = None
+    for _ in range(2):
+        voiced, used = [], set()
+        for i, s in enumerate(scene_list):
+            path = out / f"voice_{i:02d}.wav"
+            length, words, eng = tts.synthesize(s["narration"], path, s.get("tone", ""), engine)
+            voiced.append((path, length, words))
+            used.add(eng)
+        if len(used) == 1:
+            return voiced, used.pop()
+        print(f"[tts] mixed voices {used}; redoing every scene with Kokoro")
+        engine = "kokoro"
+    raise RuntimeError(f"could not voice the video with a single engine: {used}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true", help="render only; no upload, no history write")
+    ap.add_argument("--plan", help="use a saved plan JSON instead of calling the LLM")
+    ap.add_argument("--skip-analytics", action="store_true")
+    args = ap.parse_args()
+
+    out = config.OUT_DIR
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+
+    history = load_json(config.HISTORY_FILE, [])
+    insights = load_json(config.INSIGHTS_FILE, {})
+    catalog = load_json(config.CATALOG_FILE, {})
+
+    # 1. learn from what's already out there
+    if not args.skip_analytics and not args.dry_run and history:
+        try:
+            insights = analytics.update(history)
+            config.INSIGHTS_FILE.write_text(json.dumps(insights, indent=2))
+            print(f"[analytics] scored {insights.get('n_scored', 0)} videos")
+        except Exception as e:
+            print(f"[analytics] skipped: {e}")
+
+    # 2. plan
+    raw = load_json(Path(args.plan), None) if args.plan else \
+        planner.make_plan(catalog, history, insights)
+    if raw is None:
+        sys.exit(f"could not read plan {args.plan}")
+    plan = planner.finalize(raw)
+    print(f"[plan] {plan['title']}  ({plan.get('category')}, {plan.get('hook_style')}, {plan.get('selection_mode', 'manual')})")
+
+    # 3. voice for every scene first
+    voiced, plan["voice"] = voice_all(plan["scenes"], out)
+
+    # 4. visuals, timed to each scene's narration
+    all_words, clips, audios, t0 = [], [], [], 0.0
+    for i, (s, (voice, length, words)) in enumerate(zip(plan["scenes"], voiced)):
+        dur = math.ceil((length + config.SCENE_PAD_S) * config.FPS) / config.FPS
+        s["duration"] = dur
+        for w in words:
+            all_words.append({**w, "start": w["start"] + t0, "end": w["end"] + t0})
+        raw_clip = scenes.render(s, dur, out, i)
+        clip = out / f"clip_{i:02d}.mp4"
+        assemble.normalize_clip(raw_clip, dur, clip)
+        wav = out / f"voice_{i:02d}_padded.wav"
+        assemble.pad_audio(voice, dur, wav)
+        clips.append(clip)
+        audios.append(wav)
+        t0 += dur
+        print(f"[render] scene {i + 1}/{len(plan['scenes'])} {s['type']:<15} {dur:5.2f}s")
+
+    # 5. assemble
+    assemble.concat_list(clips, out / "video.txt")
+    assemble.concat_list(audios, out / "audio.txt")
+    assemble.write_captions(all_words, out / "captions.ass")
+    final = out / "final.mp4"
+    if t0 > 175:
+        sys.exit(f"video is {t0:.0f}s; Shorts must be under 3 minutes")
+    assemble.final_render(out / "video.txt", out / "audio.txt", out / "captions.ass", final, t0)
+    (out / "plan.json").write_text(json.dumps(plan, indent=2, default=str))
+    print(f"[done] {final} ({t0:.1f}s, voice: {plan['voice']})")
+
+    if args.dry_run:
+        return
+
+    # 6. upload + log
+    from bot import youtube
+    vid = youtube.upload(final, plan["title"], plan.get("description", ""), plan.get("tags", []))
+    print(f"[upload] https://youtube.com/shorts/{vid} ({config.UPLOAD_PRIVACY})")
+    history.append({
+        "date": dt.date.today().isoformat(), "video_id": vid, "title": plan["title"], "topic": plan.get("topic"),
+        "category": plan.get("category"), "hook_style": plan.get("hook_style"),
+        "primary_format": plan.get("primary_format"), "scene_types": plan.get("scene_types"),
+        "uses_real_data": plan.get("uses_real_data"), "duration_s": round(t0, 1),
+        "length_bucket": "short" if t0 < 40 else "mid" if t0 < 50 else "long",
+        "selection_mode": plan.get("selection_mode"), "privacy": config.UPLOAD_PRIVACY, "voice": plan["voice"],
+    })
+    config.HISTORY_FILE.write_text(json.dumps(history, indent=2))
+
+
+if __name__ == "__main__":
+    main()

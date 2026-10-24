@@ -1,0 +1,28 @@
+{
+  "topic": "Why starting to invest 10 years earlier can more than double your result",
+  "category": "compounding_and_growth",
+  "hook_style": "surprising_number",
+  "title": "Start 10 years earlier, end with {ratio} the money",
+  "description": "Two investors put away the same amount every month; one starts ten years earlier. Compound growth explains the gap.",
+  "tags": ["compound interest", "investing", "personal finance", "finance explained", "money"],
+  "scenes": [
+    {"type": "hook", "tone": "excited", "text": "Same monthly savings. *{ratio}* the money.",
+     "narration": "Two people invest the same amount every month. One ends up with {ratio} as much. Here's why."},
+    {"type": "equation", "tone": "cheerful", "title": "Compound growth",
+     "latex": "A = P\\left(1 + \\frac{r}{n}\\right)^{nt}",
+     "legend": [["P", "starting amount"], ["r", "yearly return"], ["n", "compounds per year"], ["t", "years"]],
+     "narration": "Compound growth means your returns earn returns. The key input is time, the t up in the exponent."},
+    {"type": "growth", "tone": "excited", "title": "Start at 25", "principal": 0, "rate": 0.07, "years": 40, "monthly": 300,
+     "narration": "Put {monthly} a month away at {rate} from age twenty five, and by sixty five you'd have {final}."},
+    {"type": "compare_growth", "tone": "dramatic", "title": "Start at 25 vs 35",
+     "items": [{"label": "Start at 25", "principal": 0, "rate": 0.07, "years": 40, "monthly": 300},
+               {"label": "Start at 35", "principal": 0, "rate": 0.07, "years": 30, "monthly": 300}],
+     "narration": "Start ten years later with the same plan and you finish with {final_2}. That's a gap of {gap}."},
+    {"type": "rule72", "tone": "authoritatively", "title": "Rule of 72", "rate": 0.07,
+     "narration": "At seven percent, money doubles about every {years_to_double} years. Those last ten years are almost a whole extra doubling."},
+    {"type": "fred_chart", "tone": "serious", "title": "Real data", "series": "CPIAUCSL",
+     "narration": "And inflation keeps chipping away at cash that sits still. It was {latest} at the last reading."},
+    {"type": "outro", "tone": "cheerful", "text": "One money idea a day.",
+     "narration": "Time in the market does the heavy lifting. Follow for one money idea a day."}
+  ]
+}

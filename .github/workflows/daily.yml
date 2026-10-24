@@ -1,0 +1,83 @@
+name: daily-short
+
+on:
+  schedule:
+    - cron: "17 1 * * *"   # 01:17 UTC = 9:17am Singapore, every day
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Render only, don't upload"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # lets the bot commit data/history.json and data/insights.json
+
+concurrency:
+  group: daily-short
+  cancel-in-progress: false
+
+jobs:
+  make-and-upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: System packages (FFmpeg, LaTeX for equations, Pango for text, fonts)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg libpango1.0-dev libcairo2-dev pkg-config \
+            texlive-latex-base texlive-latex-extra texlive-fonts-recommended dvisvgm fonts-inter
+
+      - name: Python packages
+        run: |
+          # CPU-only PyTorch for the Kokoro fallback voice (the default download is a multi-GB GPU build)
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt pytest
+
+      - name: Tests (a broken code change stops here instead of uploading a bad video)
+        run: python -m pytest -q tests
+
+      - name: Make the Short
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          # optional repo Variables (Settings -> Secrets and variables -> Actions -> Variables)
+          UPLOAD_PRIVACY: ${{ vars.UPLOAD_PRIVACY || 'private' }}
+          ORPHEUS_VOICE: ${{ vars.ORPHEUS_VOICE }}
+          GROQ_MODEL: ${{ vars.GROQ_MODEL }}
+          TTS_ENGINE: ${{ vars.TTS_ENGINE }}
+        run: python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Keep the video as a downloadable artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: short-${{ github.run_number }}
+          path: |
+            out/final.mp4
+            out/plan.json
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Save history and insights
+        if: success()
+        run: |
+          git config user.name "shorts-bot"
+          git config user.email "shorts-bot@users.noreply.github.com"
+          git add data/history.json data/insights.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Log upload $(date -u +%F)"
+          # if you pushed code while the bot was running, rebase onto it instead of failing
+          for i in 1 2 3; do git pull --rebase --autostash && git push && exit 0; sleep 5; done
+          exit 1

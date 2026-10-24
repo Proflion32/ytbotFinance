@@ -1,0 +1,7 @@
+out/
+media/
+__pycache__/
+*.pyc
+.venv/
+.env
+client_secret*.json

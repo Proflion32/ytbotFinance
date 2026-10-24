@@ -1,0 +1,20 @@
+{
+  "categories": {
+    "compounding_and_growth": "How money grows over time: compound interest, starting early, contributions, fees eating returns",
+    "debt_and_loans": "Mortgages, car loans, credit cards, minimum payments, total interest cost",
+    "inflation_and_rates": "Inflation, purchasing power, interest rates, real vs nominal returns",
+    "investing_basics": "Index funds, diversification, risk vs return, dollar-cost averaging, the rule of 72",
+    "company_financials": "What real companies' revenue, profit and margins look like, using SEC filing data",
+    "macro_with_real_data": "Real economic data charts (rates, inflation, unemployment, savings) and what they mean",
+    "accounting_concepts": "Accounting ideas made simple: accruals, depreciation, working capital, cash vs profit",
+    "valuation_basics": "P/E ratio, present value, discounting, what makes a business worth more"
+  },
+  "hook_styles": {
+    "surprising_number": "Open with a striking computed number",
+    "question": "Open with a direct question the viewer wants answered",
+    "myth_bust": "Open by naming a common belief that is wrong or incomplete",
+    "mistake_warning": "Open by naming a costly money mistake",
+    "real_data_reveal": "Open with a real-world data point",
+    "what_if": "Open with a concrete what-if scenario"
+  }
+}
