@@ -55,6 +55,10 @@ Tests (`pip install pytest`, then `python -m pytest -q`) cover the maths, number
 ## Tuning
 - If the first run reports an error about terms for the Orpheus model, open that model's page in the Groq console and accept its terms.
 - `bot/config.py`: voice, colours, explore rate, metrics window.
-- `data/catalog.json`: the categories and hook styles the bot rotates through.
+- `data/catalog.json`: the topic categories and hook styles the bot rotates through. Delete a line to stop a topic,
+  or add your own (a name plus a one-line description). Until there are performance numbers, the bot works through
+  the categories evenly; after that it favours the ones that perform.
+- Sign-off: every video ends with the same card and line, set by the `OUTRO_TEXT` and `OUTRO_CTA` variables
+  (defaults: "One money idea a day. Follow." and "Follow for one money idea a day.").
 - `bot/planner.py`: the script-writing prompt and scene types.
 - Groq retires models now and then. The bot checks which models exist on each run and falls back automatically, but if you see a warning in the logs, set `GROQ_MODEL` to a current one.

@@ -81,6 +81,9 @@ class SpecScene(Scene):
         self.play(Write(eq), run_time=self.rt(0.35, 0.8, 2.5))
         rows = VGroup()
         for sym, meaning in s.get("legend", []):
+            sym = re.sub(r"(?<![\\A-Za-z{])([A-Za-z]{2,})(?![A-Za-z}])", r"\\text{\1}", sym)  # NI -> \text{NI}
+            if re.fullmatch(r"[A-Za-z]", sym) and f"\\text{{{sym}}}" in s["latex"]:
+                sym = f"\\text{{{sym}}}"   # match the formula: upright D in the formula -> upright D here
             try:
                 symm = MathTex(sym, font_size=40, color=C.GOLD)
             except Exception:
@@ -204,6 +207,30 @@ class SpecScene(Scene):
         self.play(GrowFromEdge(rows[0][1], LEFT), FadeIn(rows[0][2]), run_time=self.rt(0.2, 0.5, 1.5))
         self.play(GrowFromEdge(rows[1][1], LEFT), FadeIn(rows[1][2]), run_time=self.rt(0.2, 0.5, 1.5))
         self.play(FadeIn(real, scale=1.1), FadeIn(note), run_time=0.4)
+
+    def b_present_value(self, s, dur):
+        p, res = s["params"], s["result"]
+        A, r, Y = p["amount"], p["rate"], p["years"]
+        head = fit(txt(f"{short_money(A)} in {Y} years, discounted at {finance.pct(r, 2)}", 20, C.MUTED)).move_to(UP * 2.95)
+        eq = fit(MathTex(r"PV = \frac{" + f"{A:,.0f}".replace(",", "{,}") + r"}{(1 + " + f"{r:g}" + r")^{" + f"{Y}" + r"}}",
+                         font_size=52, color=C.FG)).move_to(UP * 1.85)
+        rows = VGroup()
+        for label, value, col in (("Paid in the future", A, C.BLUE), ("Worth today", res["present_value"], C.GOLD)):
+            lab = fit(txt(label, 20, C.FG, bold=True))
+            bar = Rectangle(width=max(2.0 * value / A, 0.05), height=0.5, fill_color=col, fill_opacity=1,
+                            stroke_width=0)   # max 2.0 wide so the value always fits to its right
+            val = fit(txt(short_money(value), 28, col, bold=True), 1.7)
+            rows.add(VGroup(lab, bar, val))
+        y = 0.95
+        for row in rows:
+            row[0].move_to([-1.9 + row[0].width / 2, y, 0])
+            row[1].move_to([-1.9 + row[1].width / 2, y - 0.48, 0])
+            row[2].next_to(row[1], RIGHT, buff=0.15)
+            y -= 1.35
+        self.play(FadeIn(head), Write(eq), run_time=self.rt(0.25, 0.6, 2.0))
+        self.play(*[FadeIn(row[0]) for row in rows], GrowFromEdge(rows[0][1], LEFT), FadeIn(rows[0][2]),
+                  run_time=self.rt(0.15, 0.4, 1.2))
+        self.play(GrowFromEdge(rows[1][1], LEFT), FadeIn(rows[1][2]), run_time=self.rt(0.2, 0.5, 1.5))
 
     def b_inflation(self, s, dur):
         p, res = s["params"], s["result"]

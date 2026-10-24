@@ -45,6 +45,10 @@ KOKORO_SPEED = float(_env("KOKORO_SPEED", "1.08"))
 TTS_VOICE = _env("TTS_VOICE", "en-US-AndrewMultilingualNeural")
 TTS_RATE = _env("TTS_RATE", "+8%")
 
+# --- Channel sign-off (identical at the end of every video) ---
+OUTRO_TEXT = _env("OUTRO_TEXT", "One money idea a day. Follow.")
+OUTRO_CTA = _env("OUTRO_CTA", "Follow for one money idea a day.")
+
 # --- Video ---
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 SCENE_PAD_S = 0.35            # breathing room after each scene's narration

@@ -57,6 +57,8 @@ jobs:
           ORPHEUS_VOICE: ${{ vars.ORPHEUS_VOICE }}
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
           TTS_ENGINE: ${{ vars.TTS_ENGINE }}
+          OUTRO_TEXT: ${{ vars.OUTRO_TEXT }}
+          OUTRO_CTA: ${{ vars.OUTRO_CTA }}
         run: python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
 
       - name: Keep the video as a downloadable artifact

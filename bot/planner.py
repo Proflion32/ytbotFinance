@@ -15,7 +15,7 @@ explanations "cheerful" or "authoritatively", warnings about costly mistakes "se
 Scene types (pick 5-8 scenes; every scene needs "type", "tone" and "narration"; optional short "title" shown on screen, max 4 words):
 - "hook": {"text": "<= 9 words shown big; wrap 1-2 key words in *asterisks* to colour them"}
 - "point": {"text": "<= 12 words key takeaway; *asterisks* to colour words"}
-- "equation": {"latex": "valid LaTeX math, no $ signs; word subscripts as \\text{}, e.g. r_{\\text{real}}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
+- "equation": {"latex": "valid LaTeX math, no $ signs; write words and multi-letter names with \\text{}, e.g. r_{\\text{real}}, \\text{EPS}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
 - "growth": {"principal": number, "rate": decimal e.g. 0.07, "years": int 1-60, "monthly": number (0 if none)}
      placeholders: {final} {contributed} {earned} {multiple}
 - "compare_growth": {"items": [{"label": "<= 3 words", "principal": n, "rate": d, "years": int, "monthly": n}, ...2-3 items]}
@@ -27,11 +27,15 @@ Scene types (pick 5-8 scenes; every scene needs "type", "tone" and "narration"; 
      placeholders: {nominal_final} {real_final} {real_rate} {nominal_rate} {inflation} {buying_power_lost}
 - "loan": {"principal": number, "rate": decimal, "years": number}
      placeholders: {payment} {total_paid} {interest} {interest_share} (interest as % of everything paid)
+- "present_value": {"amount": future amount, "rate": discount rate as decimal, "years": int}
+     USE THIS for discounting, present value, "a dollar today vs later", and valuation basics.
+     placeholders: {present_value} {amount} {rate} {years} {discount_share} (how much smaller, as %)
 - "rule72": {"rate": decimal}   placeholders: {years_to_double} {exact_years}
 - "inflation": {"amount": number, "rate": decimal, "years": int}   placeholders: {real_value} {lost_pct}
 - "fred_chart": {"series": one of %FRED%}   placeholders: {latest} {start}
 - "sec_chart": {"ticker": "US ticker e.g. AAPL", "metric": one of ["revenue","net_income","operating_income","rnd"]}   placeholders: {latest} {first} {latest_year}
-- "outro": {"text": "<= 8 words, e.g. 'One money idea a day. Follow.'"}
+- "outro": narration is ONE short sentence that sums up the takeaway. No call to action and no "text": the
+     channel's standard sign-off is added automatically.
 Calculator scenes also offer their inputs as placeholders: {principal} {monthly} {amount} {rate} {years}.
 {multiple}, {ratio} and {multiple_N} already include the word "times" (they become e.g. "1.8 times"), so never write
 "times" after them. Money placeholders already include the dollar sign.
@@ -50,10 +54,9 @@ SPOKEN_RULES = """How the narration must sound (it is read aloud by a text-to-sp
   words, inflation shrinks what your gains can buy." Never just say "here's the formula".
 - State every assumption out loud, e.g. "say inflation runs at 3 percent".
 - Each number must mean exactly what its placeholder says; don't reuse one placeholder to mean something else.
-- The outro's on-screen text and its spoken call to action must match (if the screen says Follow, say follow).
 """
 
-SYSTEM = """You write scripts for a YouTube Shorts channel that explains one finance or accounting idea in 35-50 seconds,
+SYSTEM = """You write scripts for a YouTube Shorts channel that explains one money, investing or finance idea in 35-50 seconds,
 with clean animated charts and equations (no people, no stock footage).
 Rules:
 - Educational only. Never tell viewers to buy, sell or hold any specific security, and never predict prices.
@@ -61,9 +64,12 @@ Rules:
 - NEVER write a computed result yourself, anywhere: not in narration, on-screen text, title or description.
   That includes words like "double", "triple" or "half" describing a computed result; use {ratio} or {multiple} instead.
   Use the placeholders (e.g. {final}). Inputs you chose (like "$500 a month" or "7%") may be written directly.
+- A placeholder only exists if a scene that calculates it is in THIS video. If you want to say a number, include the
+  calculator or chart scene that produces it; otherwise make the point without a number.
+- Include at least one calculator or real-data chart scene: show the idea with numbers, don't only talk about it.
 - Total narration 95-130 words.
 - Scene 1 must be a "hook" that matches the requested hook style; the last scene must be "outro".
-- Every claim must be accurate and standard (as taught in a university finance/accounting course), and the scenes
+- Every claim must be accurate and standard (as taught in a university finance course), and the scenes
   must actually demonstrate the claim the video makes.
 - Title <= 70 characters, honest (no fake urgency).
 """ + SPOKEN_RULES + """
@@ -116,6 +122,53 @@ def _performance_notes(insights: dict) -> str:
     return "\n".join(lines)
 
 
+DEMO_TYPES = {"growth", "compare_growth", "real_return", "present_value", "loan", "rule72", "inflation",
+              "fred_chart", "sec_chart"}
+
+
+def provided_placeholders(scenes: list) -> set:
+    """Placeholder names the scenes in this plan will produce (must match finance.spoken_values)."""
+    out = set()
+    for s in scenes:
+        t = s.get("type")
+        if t == "growth":
+            out |= {"final", "contributed", "earned", "multiple", "principal", "monthly", "rate", "years"}
+        elif t == "compare_growth":
+            n = len(s["items"]) if isinstance(s.get("items"), list) else 0
+            for i in range(1, n + 1):
+                out |= {f"final_{i}", f"earned_{i}", f"multiple_{i}"}
+            out |= {"gap", "ratio"}
+        elif t == "real_return":
+            out |= {"nominal_final", "real_final", "real_rate", "buying_power_lost", "nominal_rate", "inflation",
+                    "principal", "years"}
+        elif t == "present_value":
+            out |= {"present_value", "amount", "rate", "years", "discount_share"}
+        elif t == "loan":
+            out |= {"payment", "total_paid", "interest", "interest_share", "principal", "rate", "years"}
+        elif t == "rule72":
+            out |= {"years_to_double", "exact_years", "rate"}
+        elif t == "inflation":
+            out |= {"real_value", "lost_pct", "amount", "rate", "years"}
+        elif t == "fred_chart":
+            out |= {"latest", "start"}
+        elif t == "sec_chart":
+            out |= {"latest", "first", "latest_year"}
+    return out
+
+
+def _placeholder_problems(plan: dict, scenes: list) -> list[str]:
+    have = provided_placeholders(scenes)
+    out = []
+    where = [(f"scene {i}", s.get(k)) for i, s in enumerate(scenes, 1) for k in ("narration", "text", "title")]
+    where += [("the title", plan.get("title")), ("the description", plan.get("description"))]
+    for place, text in where:
+        for name in sorted(set(PLACEHOLDER.findall(str(text or ""))) - have):
+            out.append(f"{place} uses {{{name}}}, but no scene in this video calculates it "
+                       f"(available: {', '.join(sorted(have)) or 'none'}). Add the calculator scene that produces it, "
+                       f"or make the point without that number")
+    return out
+
+
 def _problems(plan: dict) -> list[str]:
     """Cheap structural checks so the LLM can fix its own plan before we render anything."""
     scenes = plan.get("scenes")
@@ -135,6 +188,9 @@ def _problems(plan: dict) -> list[str]:
     for k in ("title", "topic"):
         if not isinstance(plan.get(k), str) or not plan.get(k).strip():
             out.append(f"'{k}' must be a non-empty string")
+    if dicts and not any(s.get("type") in DEMO_TYPES for s in dicts):
+        out.append("include at least one calculator or real-data chart scene that shows the idea with numbers")
+    out += _placeholder_problems(plan, dicts)
     out += _narration_problems(dicts)
     return out
 
@@ -158,11 +214,6 @@ def _narration_problems(scenes: list) -> list[str]:
             out.append(f"scene {i}: say maths symbols in words in the narration")
         if s.get("type") == "equation" and len(PLACEHOLDER.sub("x", n).split()) < 14:
             out.append(f"scene {i}: an equation scene must read the formula out loud in words and say what it means")
-        if s.get("type") == "outro":
-            screen, said = str(s.get("text", "")).lower(), n.lower()
-            for cta in ("follow", "subscribe"):
-                if cta in screen and cta not in said:
-                    out.append(f"scene {i}: the outro shows '{cta}' on screen, so the narration must say it too")
     return out
 
 
@@ -181,7 +232,7 @@ def make_plan(catalog: dict, history: list, insights: dict) -> dict:
     best, best_rank = None, None
     for attempt in range(3):
         try:
-            plan = llm.chat_json(SYSTEM, user, temperature=0.9)
+            plan = llm.chat_json(SYSTEM, user, temperature=0.9, effort="low")
         except Exception as e:
             if best is None:
                 raise
@@ -192,7 +243,9 @@ def make_plan(catalog: dict, history: list, insights: dict) -> dict:
         if any(difflib.SequenceMatcher(None, topic.lower(), t.lower()).ratio() > 0.8 for t in recent):
             issues.append(f"'{topic}' is too close to a past topic; choose something clearly different")
         # structural problems are serious; wording problems get fixed later by polish() and speakable()
-        hard = [i for i in issues if not i.startswith("scene ")]
+        soft = set(_narration_problems([s for s in plan.get("scenes") or [] if isinstance(s, dict)])) \
+            if isinstance(plan.get("scenes"), list) else set()
+        hard = [i for i in issues if i not in soft]
         rank = (len(hard), len(issues))
         if best is None or rank < best_rank:
             best, best_rank = plan, rank
@@ -298,6 +351,11 @@ def enrich_scene(s: dict) -> dict:
                  "inflation": _rate_field(s, "inflation", 0.001, 0.5), "years": _field(s, "years", 1, 60, integer=True)}
             res = finance.real_return(p["principal"], p["nominal_rate"], p["inflation"], p["years"])
             s.update(params=p, result=res, values=finance.spoken_values("real_return", res, p))
+        elif t == "present_value":
+            p = {"amount": _field(s, "amount", 1, 1e12), "rate": _rate_field(s, "rate", 0.001, 0.5),
+                 "years": _field(s, "years", 1, 100, integer=True)}
+            res = finance.present_value(p["amount"], p["rate"], p["years"])
+            s.update(params=p, result=res, values=finance.spoken_values("present_value", res, p))
         elif t == "loan":
             p = {"principal": _field(s, "principal", 100, 1e9), "rate": _rate_field(s, "rate", 0, 0.4),
                  "years": _field(s, "years", 0.5, 40)}
@@ -486,9 +544,29 @@ def polish(scenes: list, global_vals: dict) -> None:
         print(f"[plan] polish skipped, keeping the draft ({e})")
 
 
-def finalize(plan: dict, polish_script: bool = False) -> dict:
+class PlanError(RuntimeError):
+    """The plan can't make a complete, sensible video; main.py asks the AI for a new one."""
+
+
+CTA_WORDS = re.compile(r"\b(follow|subscribe|like and|comment|the bell|channel)\b", re.I)
+TAGLINE = re.compile(r"\b(daily|every day|tips?|ideas? a day|more videos)\b", re.I)
+
+
+def _outro(scene: dict) -> dict:
+    """Same sign-off every video: an optional one-line wrap-up from the script, then the channel's fixed CTA."""
+    sentences = [x for x in re.split(r"(?<=[.!?])\s+", scene.get("narration", "")) if x.strip()]
+    # keep one real takeaway sentence; drop calls to action and channel slogans ("One accounting tip daily.")
+    wrap = next((x for x in sentences if not CTA_WORDS.search(x) and not TAGLINE.search(x)
+                 and 5 <= len(x.split()) <= 25), "")
+    return {**scene, "type": "outro", "text": config.OUTRO_TEXT, "title": "",
+            "narration": f"{wrap} {config.OUTRO_CTA}".strip(), "tone": scene.get("tone") or "warm"}
+
+
+def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> dict:
     raw_scenes = plan.get("scenes") if isinstance(plan.get("scenes"), list) else []
     scenes = [enrich_scene(dict(s)) for s in raw_scenes if isinstance(s, dict)]
+    if not scenes or scenes[-1].get("type") != "outro":
+        scenes.append({"type": "outro", "narration": ""})
     # every computed value, so the hook or title can reference a later scene's result
     global_vals = {}
     for s in scenes:
@@ -507,11 +585,16 @@ def finalize(plan: dict, polish_script: bool = False) -> dict:
                 s[key], _ = _fill(s[key], local, global_vals)
         tone = str(s.get("tone", "")).strip("[] ").lower()
         if tone not in config.TONES:
-            tone = "excited" if s["type"] == "hook" else "cheerful" if s["type"] == "outro" else ""
+            tone = "excited" if s["type"] == "hook" else "warm" if s["type"] == "outro" else ""
         s["tone"] = tone
-    scenes = [s for s in scenes if s["narration"]]
-    if len(scenes) < 3:
-        raise RuntimeError("plan has too few usable scenes")
+    scenes = [s for s in scenes[:-1] if s["narration"]] + [_outro(scenes[-1])]
+
+    # never ship a video that lost its opening or most of its script
+    words = sum(len(s["narration"].split()) for s in scenes)
+    if strict and scenes[0]["type"] != "hook":
+        raise PlanError("the video would start without its hook")
+    if strict and (len(scenes) < 4 or words < 70):
+        raise PlanError(f"only {len(scenes)} scenes / {words} words survived validation")
 
     plan["scenes"] = scenes
     plan["uses_real_data"] = any(s["type"] in ("fred_chart", "sec_chart") for s in scenes)

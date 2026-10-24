@@ -64,12 +64,22 @@ def main():
         except Exception as e:
             print(f"[analytics] skipped: {e}")
 
-    # 2. plan
-    raw = load_json(Path(args.plan), None) if args.plan else \
-        planner.make_plan(catalog, history, insights)
-    if raw is None:
-        sys.exit(f"could not read plan {args.plan}")
-    plan = planner.finalize(raw, polish_script=not args.plan)  # 2nd LLM pass for natural speech
+    # 2. plan (a plan that can't make a complete video is thrown away and written again, once)
+    if args.plan:
+        raw = load_json(Path(args.plan), None)
+        if raw is None:
+            sys.exit(f"could not read plan {args.plan}")
+        plan = planner.finalize(raw)
+    else:
+        for attempt in range(2):
+            raw = planner.make_plan(catalog, history, insights)
+            try:
+                plan = planner.finalize(raw, polish_script=True)  # 2nd LLM pass for natural speech
+                break
+            except planner.PlanError as e:
+                print(f"[plan] rejected ({e}); writing a new plan")
+                if attempt == 1:
+                    raise
     print(f"[plan] {plan['title']}  ({plan.get('category')}, {plan.get('hook_style')}, {plan.get('selection_mode', 'manual')})")
 
     # 3. voice for every scene first

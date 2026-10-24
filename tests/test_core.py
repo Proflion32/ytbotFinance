@@ -28,13 +28,18 @@ def test_calculators_match_textbook():
 
 
 # ---------------- planner: hostile / sloppy LLM output ----------------
+def _fin(plan, **kw):
+    """Unit tests use tiny plans; the 'is this a complete video' guard is tested separately."""
+    return planner.finalize(plan, strict=False, **kw)
+
+
 def _plan(scenes, **kw):
     return {"topic": "t", "title": kw.get("title", "A title"), "description": kw.get("description", "Desc."),
             "tags": kw.get("tags", ["a"]), "scenes": scenes}
 
 
 def test_numbers_parse_strictly():
-    p = planner.finalize(_plan([
+    p = _fin(_plan([
         {"type": "growth", "principal": "$50,000", "rate": "7%", "years": "30", "monthly": 0, "narration": "a {final}."},
         {"type": "growth", "principal": "50k", "rate": 7, "years": 30, "narration": "b {final}."},
         {"type": "growth", "principal": 1000, "rate": 0.07, "years": 80, "narration": "Out of range. {final}."},
@@ -48,7 +53,7 @@ def test_numbers_parse_strictly():
 
 
 def test_placeholders_never_crash_or_leak():
-    p = planner.finalize(_plan([
+    p = _fin(_plan([
         {"type": "hook", "text": "Ends with *{ratio}* the money", "narration": "Stray } brace and {0} and {final:.2f} here. Fine."},
         {"type": "compare_growth", "items": [{"label": "A", "rate": 0.07, "years": 40, "monthly": 300},
                                              {"label": "B", "rate": 0.07, "years": 30, "monthly": 300}],
@@ -65,7 +70,7 @@ def test_placeholders_never_crash_or_leak():
 
 
 def test_title_falls_back_when_placeholder_unknown():
-    p = planner.finalize(_plan([{"type": "hook", "text": "x", "narration": "One."},
+    p = _fin(_plan([{"type": "hook", "text": "x", "narration": "One."},
                                 {"type": "point", "text": "y", "narration": "Two."},
                                 {"type": "outro", "text": "z", "narration": "Three."}],
                                title="You'd have {final}"))
@@ -73,10 +78,10 @@ def test_title_falls_back_when_placeholder_unknown():
 
 
 def test_garbage_scenes_and_tags():
-    p = planner.finalize(_plan(["not a scene", {"narration": "no type."}, {"type": "hook", "text": "h", "narration": "Hi."},
+    p = _fin(_plan(["not a scene", {"narration": "no type."}, {"type": "hook", "text": "h", "narration": "Hi."},
                                 {"type": "point", "text": "p", "narration": "Point."}],
                                tags=["#Finance", "finance", "<b>x</b>", "y" * 200] + [f"t{i}" for i in range(40)]))
-    assert [s["type"] for s in p["scenes"]] == ["point", "hook", "point"]
+    assert [s["type"] for s in p["scenes"]] == ["point", "hook", "point", "outro"]
     assert p["tags"][0] == "Finance" and len(p["tags"]) <= 12 and sum(len(t) + 1 for t in p["tags"]) <= 400
     assert all("<" not in t for t in p["tags"])
 
@@ -89,7 +94,7 @@ def test_problems_flags_bad_structure():
 
 def test_fallback_point_drops_numbers_it_no_longer_has(monkeypatch):
     monkeypatch.setattr(data_sources, "fred", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
-    p = planner.finalize(_plan([{"type": "hook", "text": "h", "narration": "Hi."},
+    p = _fin(_plan([{"type": "hook", "text": "h", "narration": "Hi."},
                                 {"type": "fred_chart", "series": "CPIAUCSL", "title": "Real data",
                                  "narration": "Inflation matters. It was {latest} last month."},
                                 {"type": "outro", "text": "o", "narration": "Bye."}]))
@@ -114,7 +119,8 @@ def test_money_short_labels():
 def test_make_plan_sends_problems_back(monkeypatch):
     cat = json.load(open(config.CATALOG_FILE))
     good_scenes = [{"type": "hook", "text": "h", "narration": "word " * 20}] + \
-                  [{"type": "point", "text": "p", "narration": "word " * 20} for _ in range(4)] + \
+                  [{"type": "point", "text": "p", "narration": "word " * 20} for _ in range(3)] + \
+                  [{"type": "rule72", "rate": 0.07, "narration": "word " * 20}] + \
                   [{"type": "outro", "text": "o", "narration": "word " * 10}]
     replies = iter([
         {"topic": "Compound interest basics", "title": "x", "scenes": [{"type": "point", "narration": "short"}]},
@@ -122,7 +128,7 @@ def test_make_plan_sends_problems_back(monkeypatch):
         {"topic": "Why credit card minimums trap you", "title": "x", "scenes": good_scenes},
     ])
     prompts = []
-    monkeypatch.setattr(llm, "chat_json", lambda system, user, temperature=0.8: prompts.append(user) or next(replies))
+    monkeypatch.setattr(llm, "chat_json", lambda system, user, temperature=0.8, **k: prompts.append(user) or next(replies))
     plan = planner.make_plan(cat, [{"topic": "Compound interest basics", "category": "x"}], {})
     assert plan["topic"] == "Why credit card minimums trap you" and len(prompts) == 3
     assert "scene 1 must be type 'hook'" in prompts[1] and "too close to a past topic" in prompts[2]
@@ -344,13 +350,11 @@ def test_narration_problems_catch_the_first_video_mistakes():
         {"type": "point", "narration": "The rate you see is *nominal*."},
         {"type": "equation", "narration": "The real return adjusts for inflation. The formula is:"},
         {"type": "compare_growth", "narration": "That's a {ratio} times gap."},
-        {"type": "outro", "text": "Know real returns. Subscribe.", "narration": "Follow for more."},
     ]
     issues = " | ".join(planner._narration_problems(scenes))
     assert "scene 1" in issues and "symbols" in issues
     assert "scene 2" in issues and "colon" in issues and "read the formula" in issues
     assert "scene 3" in issues and "already say 'times'" in issues
-    assert "scene 4" in issues and "subscribe" in issues
 
 
 def test_real_return_uses_exact_fisher():
@@ -358,7 +362,7 @@ def test_real_return_uses_exact_fisher():
     assert abs(r["nominal_final"] - 1000 * 1.06 ** 10) < 1e-9
     assert abs(r["real_rate"] - (1.06 / 1.03 - 1)) < 1e-12           # 2.91%, not the 3% shortcut
     assert abs(r["real_final"] - 1000 * (1.06 / 1.03) ** 10) < 1e-9
-    p = planner.finalize(_plan([
+    p = _fin(_plan([
         {"type": "hook", "text": "h", "narration": "Hi."},
         {"type": "real_return", "principal": 1000, "nominal_rate": "6%", "inflation": 0.03, "years": 10,
          "narration": "Say inflation runs at {inflation}. Your {nominal_final} only buys what {real_final} buys today, "
@@ -412,7 +416,8 @@ def test_bad_retry_never_replaces_a_better_draft(monkeypatch):
     """Regression for run #2: attempt 3 came back with no narration and was used anyway."""
     cat = json.load(open(config.CATALOG_FILE))
     good = [{"type": "hook", "text": "h", "narration": "word " * 20}] + \
-           [{"type": "point", "text": "p", "narration": "word " * 20} for _ in range(4)] + \
+           [{"type": "point", "text": "p", "narration": "word " * 20} for _ in range(3)] + \
+           [{"type": "rule72", "rate": 0.07, "narration": "word " * 20}] + \
            [{"type": "outro", "text": "Follow", "narration": "Follow " + "word " * 9}]
     almost = {"topic": "A", "title": "x", "scenes": [dict(s) for s in good]}
     almost["scenes"][2]["narration"] = "This one has *stars* in it " + "word " * 14
@@ -423,3 +428,77 @@ def test_bad_retry_never_replaces_a_better_draft(monkeypatch):
     plan = planner.make_plan(cat, [], {})
     assert plan["scenes"][0]["narration"].startswith("word")          # kept the draft with narration
     assert '"narration"' in prompts[2]                                 # retries see the best draft, not a blank slate
+
+
+# ---------------- run #3 regressions: lost hook, changing sign-off, number slots with no calculator ----------------
+RUN3_DRAFT = {"topic": "Cash vs Profit", "title": "Big cash doesn't mean big profit", "description": "d",
+              "scenes": [
+                  {"type": "hook", "text": "Cash ≠ profit",
+                   "narration": "Did you know a company can generate {multiple} of cash compared to its net profit?"},
+                  {"type": "point", "text": "Real money moving", "narration": "Cash flow is the real money " + "w " * 15},
+                  {"type": "point", "text": "Scenario",
+                   "narration": "Picture a retailer that collects {multiple} of that profit as cash."},
+                  {"type": "equation", "latex": "x", "narration": "Operating cash flow equals " + "w " * 20},
+                  {"type": "outro", "text": "One accounting tip daily. Follow.",
+                   "narration": "One accounting tip daily. Follow."}]}
+
+
+def test_number_slot_without_calculator_is_sent_back():
+    issues = planner._problems(RUN3_DRAFT)
+    assert any("scene 1 uses {multiple}, but no scene in this video calculates it" in i for i in issues)
+    assert any("scene 3 uses {multiple}" in i for i in issues)
+    assert any("calculator or real-data chart" in i for i in issues)
+    # and these count as serious, so a draft with them is never preferred over a clean one
+    soft = set(planner._narration_problems(RUN3_DRAFT["scenes"]))
+    assert all(i not in soft for i in issues if "{multiple}" in i)
+
+
+def test_video_that_loses_its_hook_is_rejected_not_rendered():
+    with pytest.raises(planner.PlanError, match="hook"):
+        planner.finalize(json.loads(json.dumps(RUN3_DRAFT)))
+
+
+def test_sign_off_is_the_same_every_video():
+    for outro in ["One accounting tip daily. Follow.", "Know real returns. Subscribe.", "",
+                  "So inflation shrinks your gains, it doesn't erase them. Follow for more finance facts."]:
+        p = _fin(_plan([{"type": "hook", "text": "h", "narration": "Hi there."},
+                        {"type": "outro", "text": "anything", "narration": outro}]))
+        o = p["scenes"][-1]
+        assert o["type"] == "outro" and o["text"] == config.OUTRO_TEXT
+        assert o["narration"].endswith(config.OUTRO_CTA)
+        assert o["narration"].lower().count("follow") == 1 and "accounting" not in o["narration"]
+    assert o["narration"].startswith("So inflation shrinks your gains")   # a real wrap-up line is kept
+    # a plan with no outro at all still gets the sign-off
+    p = _fin(_plan([{"type": "hook", "text": "h", "narration": "Hi."}, {"type": "point", "text": "p", "narration": "P."}]))
+    assert p["scenes"][-1]["narration"] == config.OUTRO_CTA
+
+
+def test_placeholder_list_matches_what_calculators_produce():
+    """provided_placeholders() drives validation; it must never drift from finance.spoken_values()."""
+    samples = [
+        {"type": "growth", "principal": 1000, "rate": 0.07, "years": 10, "monthly": 100, "narration": "x"},
+        {"type": "compare_growth", "narration": "x", "items": [{"label": "a", "principal": 100, "rate": 0.05, "years": 5},
+                                                               {"label": "b", "principal": 100, "rate": 0.07, "years": 5}]},
+        {"type": "real_return", "principal": 1000, "nominal_rate": 0.06, "inflation": 0.03, "years": 10, "narration": "x"},
+        {"type": "present_value", "amount": 10000, "rate": 0.08, "years": 10, "narration": "x"},
+        {"type": "loan", "principal": 300000, "rate": 0.065, "years": 30, "narration": "x"},
+        {"type": "rule72", "rate": 0.08, "narration": "x"},
+        {"type": "inflation", "amount": 100, "rate": 0.03, "years": 20, "narration": "x"},
+    ]
+    for s in samples:
+        produced = set(planner.enrich_scene(dict(s))["values"])
+        assert produced == planner.provided_placeholders([s]), s["type"]
+
+
+def test_present_value():
+    r = finance.present_value(10000, 0.08, 10)
+    assert abs(r["present_value"] - 10000 / 1.08 ** 10) < 1e-9
+    p = _fin(_plan([{"type": "hook", "text": "h", "narration": "Hi."},
+                    {"type": "present_value", "amount": 10000, "rate": "8%", "years": 10,
+                     "narration": "{amount} in {years} years is worth {present_value} today, {discount_share} less."}]))
+    assert p["scenes"][1]["narration"] == "$10,000 in 10 years is worth $4,632 today, 54% less."
+
+
+def test_catalog_is_finance_only():
+    cat = json.load(open(config.CATALOG_FILE))
+    assert "accounting_concepts" not in cat["categories"]

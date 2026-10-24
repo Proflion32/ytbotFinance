@@ -6,8 +6,7 @@
     "investing_basics": "Index funds, diversification, risk vs return, dollar-cost averaging, the rule of 72",
     "company_financials": "What real companies' revenue, profit and margins look like, using SEC filing data",
     "macro_with_real_data": "Real economic data charts (rates, inflation, unemployment, savings) and what they mean",
-    "accounting_concepts": "Accounting ideas made simple: accruals, depreciation, working capital, cash vs profit",
-    "valuation_basics": "P/E ratio, present value, discounting, what makes a business worth more"
+    "valuation_basics": "Present value, discounting, P/E ratio, why a dollar today beats a dollar later"
   },
   "hook_styles": {
     "surprising_number": "Open with a striking computed number",

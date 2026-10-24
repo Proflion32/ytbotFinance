@@ -95,6 +95,12 @@ def real_return(principal, nominal_rate, inflation_rate, years):
             "buying_power_lost": nominal_final - real_final}
 
 
+def present_value(amount, rate, years):
+    """What a future amount is worth today, discounting once a year."""
+    pv = amount / (1 + rate) ** years
+    return {"present_value": pv, "discount_share": 1 - pv / amount}
+
+
 def inflation(amount, rate, years):
     real = amount / (1 + rate) ** years
     return {"real_value": real, "lost": amount - real, "lost_pct": 1 - real / amount}
@@ -125,6 +131,8 @@ def spoken_values(kind: str, res: dict, params: dict) -> dict:
                  earned=money(res["earned"], True))
         if res["contributed"]:
             v["multiple"] = times(res["multiple"])
+    elif kind == "present_value":
+        v.update(present_value=money(res["present_value"], True), discount_share=pct(res["discount_share"], 0))
     elif kind == "real_return":
         v.update(nominal_final=money(res["nominal_final"], True), real_final=money(res["real_final"], True),
                  real_rate=pct(res["real_rate"], 2), buying_power_lost=money(res["buying_power_lost"], True))
