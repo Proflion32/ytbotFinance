@@ -13,13 +13,18 @@ Sound like an energetic, curious human host: the hook is usually "excited", reve
 explanations "cheerful" or "authoritatively", warnings about costly mistakes "serious". Vary it; don't use one tone throughout.
 
 Scene types (pick 5-8 scenes; every scene needs "type", "tone" and "narration"; optional short "title" shown on screen, max 4 words):
-- "hook": {"text": "<= 9 words shown big; wrap 1-2 key words in *asterisks* to highlight"}
-- "point": {"text": "<= 12 words key takeaway; *asterisks* to highlight"}
-- "equation": {"latex": "valid LaTeX math, no $ signs", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
+- "hook": {"text": "<= 9 words shown big; wrap 1-2 key words in *asterisks* to colour them"}
+- "point": {"text": "<= 12 words key takeaway; *asterisks* to colour words"}
+- "equation": {"latex": "valid LaTeX math, no $ signs; word subscripts as \\text{}, e.g. r_{\\text{real}}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
 - "growth": {"principal": number, "rate": decimal e.g. 0.07, "years": int 1-60, "monthly": number (0 if none)}
-     placeholders: {final} {contributed} {earned} {multiple} (final / contributed, e.g. "3.1 times")
+     placeholders: {final} {contributed} {earned} {multiple}
 - "compare_growth": {"items": [{"label": "<= 3 words", "principal": n, "rate": d, "years": int, "monthly": n}, ...2-3 items]}
-     placeholders: {final_1} {final_2} {final_3} {gap} (best minus worst) {ratio} (best / worst, e.g. "2.2 times")
+     placeholders: {final_1} {final_2} {final_3} {multiple_1} {multiple_2} {multiple_3} {earned_1} {earned_2} {earned_3}
+                   {gap} (best final minus worst final) {ratio} (best final / worst final)
+- "real_return": {"principal": number, "nominal_rate": decimal, "inflation": decimal, "years": int}
+     USE THIS for anything about inflation-adjusted / real returns. Shows the balance next to what it actually buys in
+     today's money, and the exact real rate.
+     placeholders: {nominal_final} {real_final} {real_rate} {nominal_rate} {inflation} {buying_power_lost}
 - "loan": {"principal": number, "rate": decimal, "years": number}
      placeholders: {payment} {total_paid} {interest} {interest_share} (interest as % of everything paid)
 - "rule72": {"rate": decimal}   placeholders: {years_to_double} {exact_years}
@@ -28,7 +33,24 @@ Scene types (pick 5-8 scenes; every scene needs "type", "tone" and "narration"; 
 - "sec_chart": {"ticker": "US ticker e.g. AAPL", "metric": one of ["revenue","net_income","operating_income","rnd"]}   placeholders: {latest} {first} {latest_year}
 - "outro": {"text": "<= 8 words, e.g. 'One money idea a day. Follow.'"}
 Calculator scenes also offer their inputs as placeholders: {principal} {monthly} {amount} {rate} {years}.
+{multiple}, {ratio} and {multiple_N} already include the word "times" (they become e.g. "1.8 times"), so never write
+"times" after them. Money placeholders already include the dollar sign.
 Placeholders work in narration, in on-screen "text", in the video title and in the description, from any scene.
+"""
+
+SPOKEN_RULES = """How the narration must sound (it is read aloud by a text-to-speech voice, word for word):
+- Talk like a friendly human host explaining to one person: say "you", use contractions, mix short and medium
+  sentences, and link scenes naturally ("So...", "Here's the catch.", "Now watch what happens.").
+- Plain text only. No asterisks, underscores, markdown, emojis, hashtags, brackets or symbols the voice can't say.
+  Never end a sentence with a colon.
+- Whatever appears on screen must also be said. Say symbols in words: "isn't the same as" for the not-equal sign,
+  "about" for approximately, "divided by", "to the power of".
+- For an equation scene, READ THE FORMULA OUT LOUD in plain words, then say in one sentence what it means.
+  Example: "Your real return is one plus the interest rate, divided by one plus inflation, minus one. In other
+  words, inflation shrinks what your gains can buy." Never just say "here's the formula".
+- State every assumption out loud, e.g. "say inflation runs at 3 percent".
+- Each number must mean exactly what its placeholder says; don't reuse one placeholder to mean something else.
+- The outro's on-screen text and its spoken call to action must match (if the screen says Follow, say follow).
 """
 
 SYSTEM = """You write scripts for a YouTube Shorts channel that explains one finance or accounting idea in 35-50 seconds,
@@ -39,10 +61,12 @@ Rules:
 - NEVER write a computed result yourself, anywhere: not in narration, on-screen text, title or description.
   That includes words like "double", "triple" or "half" describing a computed result; use {ratio} or {multiple} instead.
   Use the placeholders (e.g. {final}). Inputs you chose (like "$500 a month" or "7%") may be written directly.
-- Total narration 95-130 words. Plain spoken English, short sentences, no emojis, no hashtags in narration.
+- Total narration 95-130 words.
 - Scene 1 must be a "hook" that matches the requested hook style; the last scene must be "outro".
-- Every claim must be accurate and standard (as taught in a university finance/accounting course).
+- Every claim must be accurate and standard (as taught in a university finance/accounting course), and the scenes
+  must actually demonstrate the claim the video makes.
 - Title <= 70 characters, honest (no fake urgency).
+""" + SPOKEN_RULES + """
 Return ONLY a JSON object with keys:
 topic, title, description (2 short sentences), tags (5-10 short strings), scenes (list).
 """ + SCENE_SPEC.replace("%FRED%", json.dumps(list(data_sources.FRED_SERIES))).replace(
@@ -111,6 +135,33 @@ def _problems(plan: dict) -> list[str]:
     for k in ("title", "topic"):
         if not isinstance(plan.get(k), str) or not plan.get(k).strip():
             out.append(f"'{k}' must be a non-empty string")
+    out += _narration_problems(dicts)
+    return out
+
+
+TIMES_PLACEHOLDERS = r"\{\s*(?:multiple(?:_\d)?|ratio)\s*\}"
+
+
+def _narration_problems(scenes: list) -> list[str]:
+    """Spoken-quality checks shared by the first draft and the polish pass."""
+    out = []
+    for i, s in enumerate(scenes, 1):
+        n = str(s.get("narration", ""))
+        if re.search(r"[*_#`]", n):
+            out.append(f"scene {i}: narration contains * _ # or ` symbols, which the voice reads aloud; use plain words")
+        if re.search(r":\s*$", n.strip()) or re.search(r":\s*(?=[A-Z]|$)", n):
+            out.append(f"scene {i}: narration has a sentence ending in a colon; finish the sentence instead")
+        if re.search(TIMES_PLACEHOLDERS + r"\s+times\b", n, flags=re.I):
+            out.append(f"scene {i}: {{multiple}}/{{ratio}} already say 'times'; don't add another 'times' after them")
+        if re.search(r"[≠≈→×÷=<>^]", n):
+            out.append(f"scene {i}: say maths symbols in words in the narration")
+        if s.get("type") == "equation" and len(PLACEHOLDER.sub("x", n).split()) < 14:
+            out.append(f"scene {i}: an equation scene must read the formula out loud in words and say what it means")
+        if s.get("type") == "outro":
+            screen, said = str(s.get("text", "")).lower(), n.lower()
+            for cta in ("follow", "subscribe"):
+                if cta in screen and cta not in said:
+                    out.append(f"scene {i}: the outro shows '{cta}' on screen, so the narration must say it too")
     return out
 
 
@@ -226,6 +277,11 @@ def enrich_scene(s: dict) -> dict:
             finals = [i["final"] for i in items]
             res = {"items": items, "gap": max(finals) - min(finals)}
             s.update(result=res, values=finance.spoken_values("compare_growth", res, {}))
+        elif t == "real_return":
+            p = {"principal": _field(s, "principal", 1, 1e9), "nominal_rate": _rate_field(s, "nominal_rate", 0, 0.5),
+                 "inflation": _rate_field(s, "inflation", 0.001, 0.5), "years": _field(s, "years", 1, 60, integer=True)}
+            res = finance.real_return(p["principal"], p["nominal_rate"], p["inflation"], p["years"])
+            s.update(params=p, result=res, values=finance.spoken_values("real_return", res, p))
         elif t == "loan":
             p = {"principal": _field(s, "principal", 100, 1e9), "rate": _rate_field(s, "rate", 0, 0.4),
                  "years": _field(s, "years", 0.5, 40)}
@@ -309,10 +365,111 @@ def _fill_narration(text, local, global_):
 
 
 def _clean_meta(text: str) -> str:
-    return re.sub(r"\s+", " ", str(text).replace("<", "").replace(">", "")).strip()
+    return re.sub(r"\s+", " ", str(text).replace("<", "").replace(">", "").replace("*", "")).strip()
 
 
-def finalize(plan: dict) -> dict:
+SYMBOL_WORDS = {"≠": " isn't the same as ", "≈": " about ", "→": " to ", "×": " times ", "÷": " divided by ",
+                "&": " and ", "≥": " at least ", "≤": " at most ", "π": " pi "}
+
+
+def speakable(text: str) -> str:
+    """Last line of defence before text reaches the voice: nothing it would read out wrongly."""
+    t = str(text)
+    t = re.sub(r"[*_`#]+", "", t)                       # markdown emphasis
+    for sym, word in SYMBOL_WORDS.items():
+        t = t.replace(sym, word)
+    t = re.sub(r"\s=\s", " equals ", t)
+    t = t.replace("—", ", ").replace("–", " to ").replace("…", "...")
+    t = re.sub(r"[\[\]{}]", "", t)
+    t = re.sub(r"\b(\d+(?:\.\d+)?) times( times)+\b", r"\1 times", t, flags=re.I)   # "1.3 times times"
+    t = re.sub(r":\s*$", ".", t.strip())                 # never trail off on a colon
+    t = re.sub(r":\s+(?=[A-Z])", ". ", t)
+    t = re.sub(r"\s+([,.!?;])", r"\1", re.sub(r"\s+", " ", t)).strip()
+    if t and t[-1] not in ".!?":
+        t += "."
+    return t
+
+
+# ---------------- second pass: make the script sound like a person ----------------
+POLISH_SYSTEM = """You are the script editor for a finance YouTube Shorts channel. You receive the scene list of one
+video with its draft narration. Rewrite ONLY the narration so it sounds like a warm, natural human host and
+explains the idea clearly to a beginner. Keep the meaning, the order and roughly the same length
+(the whole video 95-130 words). Keep every number correct: use the placeholders exactly as given (they're filled
+in later with the values shown), never type a computed number yourself, and keep any input numbers the draft
+states. Fix anything inaccurate or confusing.
+""" + SPOKEN_RULES + """
+Return ONLY JSON: {"narration": ["scene 1 narration", "scene 2 narration", ...]} with exactly one string per scene."""
+
+
+def _numbers(text: str) -> set:
+    """Digit numbers in text, normalised: '$1,000' -> '1000', '6%' -> '6', '7.50' -> '7.5'."""
+    out = set()
+    for m in re.findall(r"\d[\d,]*(?:\.\d+)?", str(text)):
+        v = float(m.replace(",", ""))
+        out.add(f"{v:g}")
+    return out
+
+
+def _input_numbers(s: dict) -> set:
+    """Numbers the scene's own inputs justify saying (rates both as 0.06 and 6)."""
+    vals = []
+    for d in [s.get("params") or {}] + [it for it in (s.get("result") or {}).get("items", [])]:
+        for k, v in d.items():
+            if isinstance(v, (int, float)) and k in ("principal", "monthly", "amount", "years", "rate",
+                                                     "nominal_rate", "inflation"):
+                vals.append(v)
+                if k in ("rate", "nominal_rate", "inflation"):
+                    vals.append(round(v * 100, 4))
+    return {f"{float(v):g}" for v in vals}
+
+
+def _scene_brief(i: int, s: dict, global_vals: dict) -> dict:
+    keys = sorted(set(s.get("values", {})) | set(global_vals))
+    b = {"scene": i, "type": s.get("type"), "draft_narration": s.get("narration", ""),
+         "placeholders_available": {k: s.get("values", {}).get(k, global_vals.get(k)) for k in keys}}
+    for k in ("text", "title", "latex", "legend", "params"):
+        if s.get(k):
+            b[k] = s[k]
+    if s.get("type") == "compare_growth":
+        b["items"] = [{k: it[k] for k in ("label", "principal", "rate", "years", "monthly")}
+                      for it in s["result"]["items"]]
+    if s.get("data"):
+        b["chart"] = s["data"]["label"]
+    return b
+
+
+def polish(scenes: list, global_vals: dict) -> None:
+    """One extra LLM pass that rewrites narration for natural speech. Keeps the original if anything looks off."""
+    briefs = [_scene_brief(i, s, global_vals) for i, s in enumerate(scenes, 1)]
+    try:
+        out = llm.chat_json(POLISH_SYSTEM, json.dumps(briefs, ensure_ascii=False, indent=1), temperature=0.6)
+        new = out.get("narration")
+        if not isinstance(new, list) or len(new) != len(scenes) or not all(isinstance(x, str) and x.strip()
+                                                                           for x in new):
+            raise ValueError("wrong shape")
+        for s, n in zip(scenes, new):
+            used = set(PLACEHOLDER.findall(n))
+            allowed = set(s.get("values", {})) | set(global_vals)
+            if used - allowed:
+                raise ValueError(f"unknown placeholders {used - allowed}")
+            extra = _numbers(PLACEHOLDER.sub("", n)) - _numbers(s["narration"]) - _input_numbers(s)
+            if extra:
+                raise ValueError(f"editor typed numbers the draft didn't have: {sorted(extra)}")
+        words = sum(len(PLACEHOLDER.sub("x", n).split()) for n in new)
+        draft = sum(len(PLACEHOLDER.sub("x", s["narration"]).split()) for s in scenes)
+        if not min(80, int(draft * 0.7)) <= words <= max(155, int(draft * 1.4)):
+            raise ValueError(f"{words} words (draft had {draft})")
+        issues = _narration_problems([{**s, "narration": n} for s, n in zip(scenes, new)])
+        if issues:
+            raise ValueError("; ".join(issues))
+        for s, n in zip(scenes, new):
+            s["narration"] = n
+        print("[plan] narration polished")
+    except Exception as e:
+        print(f"[plan] polish skipped, keeping the draft ({e})")
+
+
+def finalize(plan: dict, polish_script: bool = False) -> dict:
     raw_scenes = plan.get("scenes") if isinstance(plan.get("scenes"), list) else []
     scenes = [enrich_scene(dict(s)) for s in raw_scenes if isinstance(s, dict)]
     # every computed value, so the hook or title can reference a later scene's result
@@ -320,10 +477,14 @@ def finalize(plan: dict) -> dict:
     for s in scenes:
         for k, v in s.get("values", {}).items():
             global_vals.setdefault(k, v)
+    if polish_script:
+        polish(scenes, global_vals)
 
     for s in scenes:
         local = s.get("values", {})
-        s["narration"] = _fill_narration(s["narration"], local, global_vals)
+        s["narration"] = speakable(_fill_narration(s["narration"], local, global_vals))
+        if s["narration"] == ".":
+            s["narration"] = ""
         for key in ("text", "title"):
             if s.get(key):
                 s[key], _ = _fill(s[key], local, global_vals)

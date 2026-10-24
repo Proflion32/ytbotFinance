@@ -178,6 +178,33 @@ class SpecScene(Scene):
         self.play(FadeIn(sub), run_time=0.4)
         self.play(FadeIn(exact, shift=UP * 0.1), run_time=0.4)
 
+    def b_real_return(self, s, dur):
+        p, res = s["params"], s["result"]
+        head = fit(txt(f"{short_money(p['principal'])} at {finance.pct(p['nominal_rate'], 2)} for {p['years']} yrs, "
+                       f"{finance.pct(p['inflation'], 2)} inflation", 19, C.MUTED)).move_to(UP * 2.95)
+        top = res["nominal_final"]
+        rows = VGroup()
+        for label, value, col in (("Your balance", res["nominal_final"], C.BLUE),
+                                  ("What it buys in today's money", res["real_final"], C.GOLD)):
+            lab = fit(txt(label, 20, C.FG, bold=True))
+            bar = Rectangle(width=max(3.6 * value / top, 0.05), height=0.5, fill_color=col, fill_opacity=1,
+                            stroke_width=0)
+            val = txt(short_money(value), 30, col, bold=True)
+            rows.add(VGroup(lab, bar, val))
+        y = 2.25
+        for r in rows:
+            r[0].move_to([-1.9 + r[0].width / 2, y, 0])
+            r[1].move_to([-1.9 + r[1].width / 2, y - 0.5, 0])
+            r[2].next_to(r[1], DOWN, buff=0.14).align_to(r[1], LEFT)
+            y -= 1.75
+        real = txt(f"Real return: {finance.pct(res['real_rate'], 2)} a year", 26, C.ACCENT, bold=True)
+        fit(real).move_to(DOWN * 1.55)
+        note = fit(txt(f"not {finance.pct(p['nominal_rate'], 2)}", 20, C.MUTED)).next_to(real, DOWN, buff=0.12)
+        self.play(FadeIn(head), *[FadeIn(r[0]) for r in rows], run_time=0.4)
+        self.play(GrowFromEdge(rows[0][1], LEFT), FadeIn(rows[0][2]), run_time=self.rt(0.2, 0.5, 1.5))
+        self.play(GrowFromEdge(rows[1][1], LEFT), FadeIn(rows[1][2]), run_time=self.rt(0.2, 0.5, 1.5))
+        self.play(FadeIn(real, scale=1.1), FadeIn(note), run_time=0.4)
+
     def b_inflation(self, s, dur):
         p, res = s["params"], s["result"]
         A, r, Y = p["amount"], p["rate"], p["years"]

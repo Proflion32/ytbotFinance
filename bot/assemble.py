@@ -21,6 +21,39 @@ def _hex_to_ass(hex_color: str) -> str:
     return f"&H00{b}{g}{r}".upper()
 
 
+LEADING = set("$€£¥(“\"'‘[")
+TRAILING = set(".,!?;:%)”\"'’]…")
+
+
+def normalize_words(words: list[dict]) -> list[dict]:
+    """Turns raw speech-engine tokens into caption words.
+    '$' + '1,000' -> '$1,000', 'invest' + '.' -> 'invest.', '6' + '%' -> '6%'. Tokens without timings
+    (punctuation, mostly) borrow their neighbour's. Markdown leftovers are dropped."""
+    out, prefix = [], ""
+    for w in words:
+        tok = re.sub(r"[*_`{}\\]", "", str(w.get("word", ""))).strip()
+        if not tok:
+            continue
+        if all(ch in LEADING for ch in tok):
+            prefix += tok
+            continue
+        if all(ch in TRAILING for ch in tok):
+            if out:
+                out[-1]["word"] += tok
+            continue
+        start, end = w.get("start"), w.get("end")
+        if start is None or end is None:
+            if out:
+                out[-1]["word"] += " " + prefix + tok
+                prefix = ""
+            else:
+                prefix += tok + " "
+            continue
+        out.append({"word": prefix + tok, "start": float(start), "end": float(end)})
+        prefix = ""
+    return out
+
+
 def write_captions(words: list[dict], path: Path, per_line: int = 3) -> None:
     """Words grouped 2-3 per line; the word being spoken is highlighted."""
     header = f"""[Script Info]
@@ -38,10 +71,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     hl = _hex_to_ass(C.GOLD)
     groups, cur = [], []
-    for w in words:
-        w = {**w, "word": re.sub(r"[{}\\]", "", w["word"]).strip()}  # braces/backslashes are ASS control chars
-        if not w["word"]:
-            continue
+    for w in normalize_words(words):
         cur.append(w)
         if len(cur) == per_line or re.search(r"[.,!?;:]$", w["word"]):
             groups.append(cur)

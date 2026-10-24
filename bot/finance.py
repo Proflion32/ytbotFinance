@@ -86,6 +86,15 @@ def rule72(rate):
     return {"approx": approx, "exact": exact}
 
 
+def real_return(principal, nominal_rate, inflation_rate, years):
+    """Annual compounding. Real rate by the exact Fisher relation, not the 'nominal minus inflation' shortcut."""
+    nominal_final = principal * (1 + nominal_rate) ** years
+    real_final = nominal_final / (1 + inflation_rate) ** years
+    real_rate = (1 + nominal_rate) / (1 + inflation_rate) - 1
+    return {"nominal_final": nominal_final, "real_final": real_final, "real_rate": real_rate,
+            "buying_power_lost": nominal_final - real_final}
+
+
 def inflation(amount, rate, years):
     real = amount / (1 + rate) ** years
     return {"real_value": real, "lost": amount - real, "lost_pct": 1 - real / amount}
@@ -106,15 +115,26 @@ def spoken_values(kind: str, res: dict, params: dict) -> dict:
     if "years" in params:
         v["years"] = years_str(params["years"])
 
+    if "nominal_rate" in params:
+        v["nominal_rate"] = pct(params["nominal_rate"], 2)
+    if "inflation" in params:
+        v["inflation"] = pct(params["inflation"], 2)
+
     if kind == "growth":
         v.update(final=money(res["final"], True), contributed=money(res["contributed"], True),
                  earned=money(res["earned"], True))
         if res["contributed"]:
             v["multiple"] = times(res["multiple"])
+    elif kind == "real_return":
+        v.update(nominal_final=money(res["nominal_final"], True), real_final=money(res["real_final"], True),
+                 real_rate=pct(res["real_rate"], 2), buying_power_lost=money(res["buying_power_lost"], True))
     elif kind == "compare_growth":
         finals = [it["final"] for it in res["items"]]
-        for i, f in enumerate(finals, 1):
-            v[f"final_{i}"] = money(f, True)
+        for i, it in enumerate(res["items"], 1):
+            v[f"final_{i}"] = money(it["final"], True)
+            v[f"earned_{i}"] = money(it["earned"], True)
+            if it["contributed"]:
+                v[f"multiple_{i}"] = times(it["multiple"])
         v["gap"] = money(res["gap"], True)
         if min(finals) > 0:
             v["ratio"] = times(max(finals) / min(finals))

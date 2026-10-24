@@ -146,10 +146,12 @@ def _kokoro(text: str, out: Path) -> list[dict]:
         chunk = result.audio.detach().cpu().numpy() if hasattr(result.audio, "detach") else np.asarray(result.audio)
         for t in result.tokens or []:
             word = t.text.strip()
-            if word and t.start_ts is not None and t.end_ts is not None and re.search(r"\w", word):
-                words.append({"word": word, "start": offset + t.start_ts, "end": offset + t.end_ts})
-            elif words and word and not re.search(r"\w", word):
-                words[-1]["word"] += word   # attach punctuation so captions break at sentence ends
+            if not word:
+                continue
+            # keep every token, timed or not: '$', '.', '%' get joined to the right word in assemble.normalize_words
+            timed = t.start_ts is not None and t.end_ts is not None and re.search(r"\w", word)
+            words.append({"word": word, "start": offset + t.start_ts if timed else None,
+                          "end": offset + t.end_ts if timed else None})
         audio.append(chunk)
         offset += len(chunk) / KOKORO_RATE
     if not audio:
@@ -158,7 +160,9 @@ def _kokoro(text: str, out: Path) -> list[dict]:
     _write_wav(np.concatenate(audio), raw)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-ar", "44100", "-ac", "2", str(out)],
                    check=True)
-    return words or _estimate_words(text, duration(out))
+    if not any(w["start"] is not None for w in words):
+        return _estimate_words(text, duration(out))
+    return words
 
 
 # ---------------- edge-tts ----------------

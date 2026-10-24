@@ -236,7 +236,8 @@ def test_kokoro_timings_offsets_and_punctuation(monkeypatch, tmp_path):
 
     chunks = [
         types.SimpleNamespace(audio=np.zeros(24000 * 2, dtype="float32"),
-                              tokens=[tok("Money", 0.1, 0.5), tok("grows", 0.6, 1.0), tok(".", None, None)]),
+                              tokens=[tok("Invest", 0.1, 0.5), tok("$", None, None), tok("1,000", 0.6, 1.0),
+                                      tok(".", None, None)]),
         types.SimpleNamespace(audio=None, tokens=[]),
         types.SimpleNamespace(audio=np.zeros(24000, dtype="float32"),
                               tokens=[tok("Fast", 0.2, 0.6), tok("!", 0.6, 0.7)]),
@@ -249,10 +250,12 @@ def test_kokoro_timings_offsets_and_punctuation(monkeypatch, tmp_path):
 
     tts._kokoro_pipeline.cache_clear()
     monkeypatch.setattr(tts, "_kokoro_pipeline", lambda: pipe)
-    secs, words, engine = tts.synthesize("Money grows. Fast!", tmp_path / "k.wav", "excited", "kokoro")
+    secs, words, engine = tts.synthesize("Invest $1,000. Fast!", tmp_path / "k.wav", "excited", "kokoro")
     assert engine == "kokoro" and abs(secs - 3.0) < 0.05
-    assert words == [{"word": "Money", "start": 0.1, "end": 0.5}, {"word": "grows.", "start": 0.6, "end": 1.0},
-                     {"word": "Fast!", "start": 2.2, "end": 2.6}]
+    from bot.assemble import normalize_words
+    assert normalize_words(words) == [{"word": "Invest", "start": 0.1, "end": 0.5},
+                                      {"word": "$1,000.", "start": 0.6, "end": 1.0},
+                                      {"word": "Fast!", "start": 2.2, "end": 2.6}]
     assert seen == {"voice": config.KOKORO_VOICE, "speed": config.KOKORO_SPEED}
 
 
@@ -310,3 +313,89 @@ def test_explore_exploit_prefers_winners_but_keeps_exploring():
     ins = {"by_category": {"debt_and_loans": {"shrunk_score": 0.6}, "inflation_and_rates": {"shrunk_score": -0.4}}}
     picks = [planner.choose_brief(cat, [], ins)["category"] for _ in range(2000)]
     assert picks.count("debt_and_loans") > picks.count("investing_basics") > picks.count("inflation_and_rates") > 0
+
+
+# ---------------- spoken-script quality ----------------
+def test_captions_join_symbols_to_the_right_word():
+    from bot.assemble import normalize_words
+    raw = [{"word": "like", "start": 0, "end": .2}, {"word": "$", "start": None, "end": None},
+           {"word": "10", "start": .3, "end": .5}, {"word": "at", "start": .6, "end": .7},
+           {"word": "6", "start": .8, "end": .9}, {"word": "%", "start": None, "end": None},
+           {"word": "*nominal*", "start": 1, "end": 1.4}, {"word": ".", "start": None, "end": None},
+           {"word": "(", "start": None, "end": None}, {"word": "real", "start": 1.5, "end": 1.8},
+           {"word": ")", "start": None, "end": None}]
+    assert [w["word"] for w in normalize_words(raw)] == ["like", "$10", "at", "6%", "nominal.", "(real)"]
+    # Whisper-style words (all timed) pass through untouched apart from markdown
+    assert [w["word"] for w in normalize_words([{"word": " $1,819.", "start": 0, "end": 1}])] == ["$1,819."]
+
+
+def test_speakable_cleans_what_the_voice_would_misread():
+    s = planner.speakable
+    assert s("The rate you see is *nominal*. It grows") == "The rate you see is nominal. It grows."
+    assert s("about 1.3 times times in real terms") == "about 1.3 times in real terms."
+    assert s("The formula is:") == "The formula is."
+    assert s("Nominal ≠ real") == "Nominal isn't the same as real."
+    assert s("A = B") == "A equals B."
+    assert s("Profit — not revenue — matters") == "Profit, not revenue, matters."
+
+
+def test_narration_problems_catch_the_first_video_mistakes():
+    scenes = [
+        {"type": "point", "narration": "The rate you see is *nominal*."},
+        {"type": "equation", "narration": "The real return adjusts for inflation. The formula is:"},
+        {"type": "compare_growth", "narration": "That's a {ratio} times gap."},
+        {"type": "outro", "text": "Know real returns. Subscribe.", "narration": "Follow for more."},
+    ]
+    issues = " | ".join(planner._narration_problems(scenes))
+    assert "scene 1" in issues and "symbols" in issues
+    assert "scene 2" in issues and "colon" in issues and "read the formula" in issues
+    assert "scene 3" in issues and "already say 'times'" in issues
+    assert "scene 4" in issues and "subscribe" in issues
+
+
+def test_real_return_uses_exact_fisher():
+    r = finance.real_return(1000, 0.06, 0.03, 10)
+    assert abs(r["nominal_final"] - 1000 * 1.06 ** 10) < 1e-9
+    assert abs(r["real_rate"] - (1.06 / 1.03 - 1)) < 1e-12           # 2.91%, not the 3% shortcut
+    assert abs(r["real_final"] - 1000 * (1.06 / 1.03) ** 10) < 1e-9
+    p = planner.finalize(_plan([
+        {"type": "hook", "text": "h", "narration": "Hi."},
+        {"type": "real_return", "principal": 1000, "nominal_rate": "6%", "inflation": 0.03, "years": 10,
+         "narration": "Say inflation runs at {inflation}. Your {nominal_final} only buys what {real_final} buys today, "
+                      "a real return of {real_rate}."},
+        {"type": "outro", "text": "o", "narration": "Follow."}]))
+    n = p["scenes"][1]["narration"]
+    assert "3%" in n and "$1,791" in n and "$1,333" in n and "2.91%" in n
+
+
+def _polish_scenes():
+    p = {"type": "growth", "narration": "Put in $1,000 at 6% and you'd have {final}.",
+         "params": {"principal": 1000.0, "rate": 0.06, "years": 10, "monthly": 0.0},
+         "values": {"final": "$1,819", "principal": "$1,000"}}
+    return [{"type": "hook", "text": "h", "narration": "Most people get inflation wrong. Let's fix that today."},
+            p, {"type": "outro", "text": "Follow", "narration": "Follow for one money idea every day."}]
+
+
+def test_polish_accepts_good_rewrite(monkeypatch):
+    scenes = _polish_scenes()
+    good = ["Here's a money myth almost everyone believes, and it's quietly costing them.",
+            "Say you put $1,000 in at 6 percent for ten years. You'd end up with {final}, and that's before "
+            "anything sneaky happens to its value, so remember that number.",
+            "Follow and I'll explain one money idea like this every single day, quick and simple."]
+    monkeypatch.setattr(llm, "chat_json", lambda *a, **k: {"narration": good})
+    planner.polish(scenes, {"final": "$1,819"})
+    assert scenes[1]["narration"] == good[1]
+
+
+@pytest.mark.parametrize("bad", [
+    ["one", "two"],                                                                    # wrong count
+    ["Fine words here today.", "You'd have {total_paid}.", "Follow."],                 # placeholder that doesn't exist
+    ["Fine words here today.", "You'd end up with $1,819 after ten years.", "Follow."],  # typed a computed number
+    ["Fine *words* here.", "You'd have {final}.", "Follow."],                          # markdown again
+])
+def test_polish_rejects_bad_rewrite(monkeypatch, bad):
+    scenes = _polish_scenes()
+    before = [s["narration"] for s in scenes]
+    monkeypatch.setattr(llm, "chat_json", lambda *a, **k: {"narration": bad})
+    planner.polish(scenes, {"final": "$1,819"})
+    assert [s["narration"] for s in scenes] == before

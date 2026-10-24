@@ -69,7 +69,7 @@ def main():
         planner.make_plan(catalog, history, insights)
     if raw is None:
         sys.exit(f"could not read plan {args.plan}")
-    plan = planner.finalize(raw)
+    plan = planner.finalize(raw, polish_script=not args.plan)  # 2nd LLM pass for natural speech
     print(f"[plan] {plan['title']}  ({plan.get('category')}, {plan.get('hook_style')}, {plan.get('selection_mode', 'manual')})")
 
     # 3. voice for every scene first
