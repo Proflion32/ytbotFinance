@@ -405,10 +405,11 @@ def _fake_review(monkeypatch, *answers):
 def test_review_accepts_good_rewrite_and_sees_real_values(monkeypatch):
     scenes, plan = _polish_scenes(), {"title": "Inflation basics", "topic": "t"}
     calls = _fake_review(monkeypatch, {"verdict": "ok", "problems": [], "narration": GOOD_REWRITE,
-                                       "texts": ["Inflation *myth*", None, None], "title": None})
+                                       "texts": ["null", None, None], "title": "null"})
     result = planner.review(scenes, {"final": "$1,819"}, plan)
     assert result["verdict"] == "ok" and scenes[1]["narration"] == GOOD_REWRITE[1]
-    assert scenes[0]["text"] == "Inflation *myth*" and plan["title"] == "Inflation basics"
+    # regression for run #10: the fact-checker only fixes narration; on-screen text and title are never touched
+    assert scenes[0]["text"] == "h" and plan["title"] == "Inflation basics"
     assert "you'd have $1,819" in calls[0]                       # the checker reads the script with real numbers
 
 
@@ -430,10 +431,10 @@ def test_review_rewrite_that_breaks_rules_is_not_used(monkeypatch, bad):
 def test_review_fixes_a_story_that_contradicts_the_numbers(monkeypatch):
     scenes, plan = _polish_scenes(), {"title": "Tech giants have thin margins", "topic": "t"}
     _fake_review(monkeypatch, {"verdict": "fixed", "problems": ["hook claimed thin margins; data shows 25%"],
-                               "narration": GOOD_REWRITE, "texts": None, "title": "How much of each sale is profit?"})
+                               "narration": GOOD_REWRITE})
     result = planner.review(scenes, {"final": "$1,819"}, plan)
     assert result == {"verdict": "fixed", "problems": ["hook claimed thin margins; data shows 25%"]}
-    assert plan["title"] == "How much of each sale is profit?"
+    assert scenes[1]["narration"] == GOOD_REWRITE[1]
 
 
 def test_review_rejects_broken_premise_or_unfixable_draft(monkeypatch):
@@ -832,3 +833,15 @@ def test_same_calculator_twice_in_a_row_continues_instead_of_replaying():
                     {**calc, "narration": "It ends up worth {real_value}."},
                     {**calc, "rate": 0.05, "narration": "At five percent it's {real_value}."}]))
     assert [s.get("continues", False) for s in p["scenes"][:4]] == [False, False, True, False]
+
+
+def test_calculator_with_unusable_inputs_is_sent_back():
+    """Regression for run #10: 'inflation': '{latest}/100' turned the calculator into a text card."""
+    plan = {"title": "t", "topic": "t", "scenes": [
+        {"type": "hook", "text": "h", "narration": "w " * 30},
+        {"type": "real_return", "principal": 1000, "nominal_rate": 0.05, "inflation": "{latest}/100", "years": 10,
+         "narration": "w " * 30}]}
+    issues = planner._problems(plan)
+    assert any("scene 2 (real_return) has unusable inputs" in i for i in issues)
+    plan["scenes"][1]["inflation"] = 0.03
+    assert not any("unusable inputs" in i for i in planner._problems(plan))

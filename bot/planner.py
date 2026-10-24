@@ -18,6 +18,7 @@ Scene types (use the scenes the idea needs, at most 10; every scene needs "type"
 - "equation": {"latex": "valid LaTeX math, no $ signs; write words and multi-letter names with \\text{}, e.g. r_{\\text{real}}, \\text{EPS}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
 - "growth": {"principal": number, "rate": decimal e.g. 0.07, "years": int 1-60, "monthly": number (0 if none)}
      placeholders: {final} {contributed} {earned} {multiple}
+     (all calculator inputs are plain numbers you choose; they can't be placeholders)
 - "compare_growth": {"items": [{"label": "<= 3 words", "principal": n, "rate": d, "years": int, "monthly": n}, ...2-3 items]}
      placeholders: {final_1} {final_2} {final_3} {multiple_1} {multiple_2} {multiple_3} {earned_1} {earned_2} {earned_3}
                    {gap} (best final minus worst final) {ratio} (best final / worst final)
@@ -366,6 +367,7 @@ def _problems(plan: dict) -> list[str]:
                        f"sentences (under {MAX_SCENE_WORDS} words) and split a long explanation across scenes")
     if dicts and not any(s.get("type") in DEMO_TYPES for s in dicts):
         out.append("include at least one calculator or real-data chart scene that shows the idea with numbers")
+    out += _input_problems(dicts)
     out += _placeholder_problems(plan, dicts)
     out += _typed_number_problems(plan, dicts)
     out += _narration_problems(dicts)
@@ -522,100 +524,121 @@ def _sec_fmt(unit: str):
     return (lambda v: finance.pct(v / 100, 1)) if unit == "%" else (lambda v: finance.money(v, True))
 
 
+CALCULATORS = {"growth", "compare_growth", "real_return", "present_value", "loan", "rule72", "inflation"}
+
+
+def _input_problems(scenes: list) -> list[str]:
+    """Runs each calculator on its inputs (no network needed) so bad inputs are fixed before anything is made."""
+    out = []
+    for i, s in enumerate(scenes, 1):
+        if s.get("type") in CALCULATORS:
+            try:
+                _prepare(dict(s))
+            except Exception as e:
+                out.append(f"scene {i} ({s['type']}) has unusable inputs ({e}). Inputs must be plain numbers you "
+                           f"choose, like 0.03 for 3%; they can't use placeholders or formulas")
+    return out
+
+
 def enrich_scene(s: dict) -> dict:
-    t = s.get("type")
     s["narration"] = str(s.get("narration") or "")
     try:
-        if t == "growth":
-            p = _growth_params(s)
-            res = finance.growth(p["principal"], p["rate"], p["years"], p["monthly"])
-            s.update(params=p, result=res, values=finance.spoken_values("growth", res, p))
-        elif t == "compare_growth":
-            raw = s.get("items")
-            if not isinstance(raw, list) or not 2 <= len(raw) <= 3 or not all(isinstance(i, dict) for i in raw):
-                raise ValueError("needs 2-3 item objects")
-            items = []
-            for it in raw:
-                p = _growth_params(it)
-                items.append({"label": str(it.get("label", ""))[:20], **p,
-                              **finance.growth(p["principal"], p["rate"], p["years"], p["monthly"])})
-            finals = [i["final"] for i in items]
-            res = {"items": items, "gap": max(finals) - min(finals)}
-            s.update(result=res, values=finance.spoken_values("compare_growth", res, {}))
-        elif t == "real_return":
-            p = {"principal": _field(s, "principal", 1, 1e9), "nominal_rate": _rate_field(s, "nominal_rate", 0, 0.5),
-                 "inflation": _rate_field(s, "inflation", 0.001, 0.5), "years": _field(s, "years", 1, 60, integer=True)}
-            res = finance.real_return(p["principal"], p["nominal_rate"], p["inflation"], p["years"])
-            s.update(params=p, result=res, values=finance.spoken_values("real_return", res, p))
-        elif t == "present_value":
-            p = {"amount": _field(s, "amount", 1, 1e12), "rate": _rate_field(s, "rate", 0.001, 0.5),
-                 "years": _field(s, "years", 1, 100, integer=True)}
-            res = finance.present_value(p["amount"], p["rate"], p["years"])
-            s.update(params=p, result=res, values=finance.spoken_values("present_value", res, p))
-        elif t == "loan":
-            p = {"principal": _field(s, "principal", 100, 1e9), "rate": _rate_field(s, "rate", 0, 0.4),
-                 "years": _field(s, "years", 0.5, 40)}
-            res = finance.loan(p["principal"], p["rate"], p["years"])
-            s.update(params=p, result=res, values=finance.spoken_values("loan", res, p))
-        elif t == "rule72":
-            p = {"rate": _rate_field(s, "rate", 0.005, 0.5)}
-            res = finance.rule72(p["rate"])
-            s.update(params=p, result=res, values=finance.spoken_values("rule72", res, p))
-        elif t == "inflation":
-            p = {"amount": _field(s, "amount", 1, 1e9), "rate": _rate_field(s, "rate", 0.001, 0.5),
-                 "years": _field(s, "years", 1, 80, integer=True)}
-            res = finance.inflation(p["amount"], p["rate"], p["years"])
-            s.update(params=p, result=res, values=finance.spoken_values("inflation", res, p))
-        elif t == "fred_chart":
-            d = data_sources.fred(str(s.get("series", "")).upper())
-            if d["unit"] == "%":
-                fmt = lambda v: f"{v:.1f} percent"
-            elif d["unit"] == "$":
-                fmt = lambda v: finance.money(v, True)
-            else:
-                fmt = lambda v: f"{v:,.0f}"
-            s.update(data=d, values={"latest": fmt(d["values"][-1]), "start": fmt(d["values"][0]),
-                                     "latest_date": _month_year(d["dates"][-1], d.get("freq", "m")),
-                                     "start_year": d["dates"][0][:4]})
-        elif t == "sec_chart":
-            company = s.get("ticker") or s.get("company") or s.get("symbol") or ""
-            d = data_sources.sec(str(company), str(s.get("metric", "revenue")))
-            fmt = _sec_fmt(d["unit"])
-            s.update(data=d, values={"latest": fmt(d["values"][-1]), "first": fmt(d["values"][0]),
-                                     "latest_year": f"fiscal {d['years'][-1]}",
-                                     "first_year": f"fiscal {d['years'][0]}", "name": d["name"]})
-        elif t == "company_compare":
-            companies = s.get("tickers") or s.get("companies") or []
-            if not isinstance(companies, list) or not 2 <= len(companies) <= 3:
-                raise ValueError("needs 2-3 tickers")
-            d = data_sources.sec_compare([str(c) for c in companies], str(s.get("metric", "revenue")))
-            fmt, vals = _sec_fmt(d["unit"]), {}
-            for i, (n, v, y) in enumerate(zip(d["names"], d["values"], d["years"]), 1):
-                vals.update({f"name_{i}": n, f"value_{i}": fmt(v), f"year_{i}": f"fiscal {y}"})
-            s.update(data=d, values=vals)
-        elif t == "equation":
-            latex = str(s.get("latex") or "").strip().strip("$")
-            if not latex:
-                raise ValueError("no latex")
-            plain = latex.replace(r"\{", "").replace(r"\}", "")
-            depth = 0
-            for ch in plain:  # unbalanced braces compile into a silently mangled formula, so refuse them
-                depth += {"{": 1, "}": -1}.get(ch, 0)
-                if depth < 0:
-                    break
-            lefts = len(re.findall(r"\\left(?![A-Za-z])", plain))
-            rights = len(re.findall(r"\\right(?![A-Za-z])", plain))
-            if depth != 0 or lefts != rights:
-                raise ValueError("unbalanced LaTeX")
-            s["latex"] = latex
-            s["legend"] = [[str(a), str(b)] for a, b in
-                           (row for row in (s.get("legend") or []) if isinstance(row, list) and len(row) == 2)][:4]
-        elif t in ("hook", "point", "outro"):
-            s["text"] = str(s.get("text") or s.get("title") or "")[:90]
-        else:
-            raise ValueError(f"unknown type {t}")
+        return _prepare(s)
     except Exception as e:
         return _as_point(s, str(e))
+
+
+def _prepare(s: dict) -> dict:
+    """Checks a scene's inputs and computes everything it shows. Raises on anything unusable."""
+    t = s.get("type")
+    if t == "growth":
+        p = _growth_params(s)
+        res = finance.growth(p["principal"], p["rate"], p["years"], p["monthly"])
+        s.update(params=p, result=res, values=finance.spoken_values("growth", res, p))
+    elif t == "compare_growth":
+        raw = s.get("items")
+        if not isinstance(raw, list) or not 2 <= len(raw) <= 3 or not all(isinstance(i, dict) for i in raw):
+            raise ValueError("needs 2-3 item objects")
+        items = []
+        for it in raw:
+            p = _growth_params(it)
+            items.append({"label": str(it.get("label", ""))[:20], **p,
+                          **finance.growth(p["principal"], p["rate"], p["years"], p["monthly"])})
+        finals = [i["final"] for i in items]
+        res = {"items": items, "gap": max(finals) - min(finals)}
+        s.update(result=res, values=finance.spoken_values("compare_growth", res, {}))
+    elif t == "real_return":
+        p = {"principal": _field(s, "principal", 1, 1e9), "nominal_rate": _rate_field(s, "nominal_rate", 0, 0.5),
+             "inflation": _rate_field(s, "inflation", 0.001, 0.5), "years": _field(s, "years", 1, 60, integer=True)}
+        res = finance.real_return(p["principal"], p["nominal_rate"], p["inflation"], p["years"])
+        s.update(params=p, result=res, values=finance.spoken_values("real_return", res, p))
+    elif t == "present_value":
+        p = {"amount": _field(s, "amount", 1, 1e12), "rate": _rate_field(s, "rate", 0.001, 0.5),
+             "years": _field(s, "years", 1, 100, integer=True)}
+        res = finance.present_value(p["amount"], p["rate"], p["years"])
+        s.update(params=p, result=res, values=finance.spoken_values("present_value", res, p))
+    elif t == "loan":
+        p = {"principal": _field(s, "principal", 100, 1e9), "rate": _rate_field(s, "rate", 0, 0.4),
+             "years": _field(s, "years", 0.5, 40)}
+        res = finance.loan(p["principal"], p["rate"], p["years"])
+        s.update(params=p, result=res, values=finance.spoken_values("loan", res, p))
+    elif t == "rule72":
+        p = {"rate": _rate_field(s, "rate", 0.005, 0.5)}
+        res = finance.rule72(p["rate"])
+        s.update(params=p, result=res, values=finance.spoken_values("rule72", res, p))
+    elif t == "inflation":
+        p = {"amount": _field(s, "amount", 1, 1e9), "rate": _rate_field(s, "rate", 0.001, 0.5),
+             "years": _field(s, "years", 1, 80, integer=True)}
+        res = finance.inflation(p["amount"], p["rate"], p["years"])
+        s.update(params=p, result=res, values=finance.spoken_values("inflation", res, p))
+    elif t == "fred_chart":
+        d = data_sources.fred(str(s.get("series", "")).upper())
+        if d["unit"] == "%":
+            fmt = lambda v: f"{v:.1f} percent"
+        elif d["unit"] == "$":
+            fmt = lambda v: finance.money(v, True)
+        else:
+            fmt = lambda v: f"{v:,.0f}"
+        s.update(data=d, values={"latest": fmt(d["values"][-1]), "start": fmt(d["values"][0]),
+                                 "latest_date": _month_year(d["dates"][-1], d.get("freq", "m")),
+                                 "start_year": d["dates"][0][:4]})
+    elif t == "sec_chart":
+        company = s.get("ticker") or s.get("company") or s.get("symbol") or ""
+        d = data_sources.sec(str(company), str(s.get("metric", "revenue")))
+        fmt = _sec_fmt(d["unit"])
+        s.update(data=d, values={"latest": fmt(d["values"][-1]), "first": fmt(d["values"][0]),
+                                 "latest_year": f"fiscal {d['years'][-1]}",
+                                 "first_year": f"fiscal {d['years'][0]}", "name": d["name"]})
+    elif t == "company_compare":
+        companies = s.get("tickers") or s.get("companies") or []
+        if not isinstance(companies, list) or not 2 <= len(companies) <= 3:
+            raise ValueError("needs 2-3 tickers")
+        d = data_sources.sec_compare([str(c) for c in companies], str(s.get("metric", "revenue")))
+        fmt, vals = _sec_fmt(d["unit"]), {}
+        for i, (n, v, y) in enumerate(zip(d["names"], d["values"], d["years"]), 1):
+            vals.update({f"name_{i}": n, f"value_{i}": fmt(v), f"year_{i}": f"fiscal {y}"})
+        s.update(data=d, values=vals)
+    elif t == "equation":
+        latex = str(s.get("latex") or "").strip().strip("$")
+        if not latex:
+            raise ValueError("no latex")
+        plain = latex.replace(r"\{", "").replace(r"\}", "")
+        depth = 0
+        for ch in plain:  # unbalanced braces compile into a silently mangled formula, so refuse them
+            depth += {"{": 1, "}": -1}.get(ch, 0)
+            if depth < 0:
+                break
+        lefts = len(re.findall(r"\\left(?![A-Za-z])", plain))
+        rights = len(re.findall(r"\\right(?![A-Za-z])", plain))
+        if depth != 0 or lefts != rights:
+            raise ValueError("unbalanced LaTeX")
+        s["latex"] = latex
+        s["legend"] = [[str(a), str(b)] for a, b in
+                       (row for row in (s.get("legend") or []) if isinstance(row, list) and len(row) == 2)][:4]
+    elif t in ("hook", "point", "outro"):
+        s["text"] = str(s.get("text") or s.get("title") or "")[:90]
+    else:
+        raise ValueError(f"unknown type {t}")
     return s
 
 
@@ -707,9 +730,7 @@ shows, and the draft narration: with {placeholders}, and as "as_heard" with the 
    actually shows, the takeaway must follow from the numbers, and nothing may contradict anything else.
 2. Rewrite the narration so it is true, clear to a beginner, flows naturally from scene to scene, and sounds like a
    warm human host. Keep the scene order. Cut filler, repetition and anything that doesn't help the viewer
-   understand, but keep every step the explanation needs: a tighter script beats a longer one. If the hook or
-   point on-screen text, or the video title, is false or doesn't match the story, rewrite it too (on-screen text
-   at most 9 words).
+   understand, but keep every step the explanation needs: a tighter script beats a longer one.
 3. Give a verdict: "ok" if nothing was false or illogical (you only polished the wording), "fixed" if something was
    wrong and your rewrite fixes it, or "broken" if the video is built on a premise the real numbers contradict and
    rewording can't save it.
@@ -719,9 +740,7 @@ and only type numbers that are inputs of a calculator scene (they're listed in e
 """ + SPOKEN_RULES + """
 Return ONLY JSON:
 {"verdict": "ok" | "fixed" | "broken", "problems": ["what was wrong, in a few words", ...],
- "narration": ["scene 1 narration", ...one per scene],
- "texts": ["new on-screen text for that scene, or null to keep it", ...one per scene],
- "title": "new video title, or null to keep it"}"""
+ "narration": ["scene 1 narration", ...one per scene]}"""
 
 
 def _chart_summary(s: dict) -> dict | None:
@@ -768,7 +787,7 @@ def _scene_brief(i: int, s: dict, global_vals: dict) -> dict:
 
 def _review_errors(out: dict, scenes: list, global_vals: dict, allowed: list) -> list[str]:
     """Rule checks on the fact-checker's rewrite (the same rules the first draft must follow)."""
-    new, texts, title = out.get("narration"), out.get("texts"), out.get("title")
+    new = out.get("narration")
     if not isinstance(new, list) or len(new) != len(scenes) or not all(isinstance(x, str) and x.strip() for x in new):
         return [f"'narration' must be a list of {len(scenes)} non-empty strings"]
     errors = []
@@ -788,18 +807,6 @@ def _review_errors(out: dict, scenes: list, global_vals: dict, allowed: list) ->
     # markdown, colons, "times times" and missing years are fixed automatically later; reading formulas isn't
     errors += [p for p in _narration_problems([{**s, "narration": n} for s, n in zip(scenes, new)])
                if "read the formula" in p]
-    if texts is not None:
-        if not isinstance(texts, list) or len(texts) != len(scenes):
-            errors.append(f"'texts' must be a list of {len(scenes)} entries (null to keep)")
-        else:
-            for i, (s, t) in enumerate(zip(scenes, texts), 1):
-                if isinstance(t, str) and t.strip() and s.get("type") in ("hook", "point"):
-                    if len(t) > 90 or set(PLACEHOLDER.findall(t)) - set(s.get("values", {})) - set(global_vals) \
-                            or _unjustified(t, allowed):
-                        errors.append(f"scene {i} on-screen text must be short, use valid placeholders and no typed numbers")
-    if isinstance(title, str) and title.strip():
-        if len(title) > 90 or set(PLACEHOLDER.findall(title)) - set(global_vals) or _unjustified(title, allowed):
-            errors.append("the title must be under 90 characters, use valid placeholders and no typed numbers")
     return errors
 
 
@@ -824,11 +831,6 @@ def review(scenes: list, global_vals: dict, plan: dict) -> dict:
         if not errors:
             for s, n in zip(scenes, out["narration"]):
                 s["narration"] = n
-            for s, t in zip(scenes, out.get("texts") or [None] * len(scenes)):
-                if isinstance(t, str) and t.strip() and s.get("type") in ("hook", "point"):
-                    s["text"] = t
-            if isinstance(out.get("title"), str) and out["title"].strip():
-                plan["title"] = out["title"]
             print(f"[plan] story check: {verdict or 'ok'}" + (f" - {'; '.join(problems)}" if problems else ""))
             return {"verdict": verdict or "ok", "problems": problems}
         print(f"[plan] story check rewrite broke rules ({'; '.join(errors)})")
