@@ -369,7 +369,7 @@ def test_real_return_uses_exact_fisher():
                       "a real return of {real_rate}."},
         {"type": "outro", "text": "o", "narration": "Follow."}]))
     n = p["scenes"][1]["narration"]
-    assert "3%" in n and "$1,791" in n and "$1,333" in n and "2.91%" in n
+    assert "3 percent" in n and "1,791 dollars" in n and "1,333 dollars" in n and "2.91 percent" in n
 
 
 def _polish_scenes():
@@ -380,29 +380,93 @@ def _polish_scenes():
             p, {"type": "outro", "text": "Follow", "narration": "Follow for one money idea every day."}]
 
 
-def test_polish_accepts_good_rewrite(monkeypatch):
-    scenes = _polish_scenes()
-    good = ["Here's a money myth almost everyone believes, and it's quietly costing them.",
-            "Say you put $1,000 in at 6 percent for ten years. You'd end up with {final}, and that's before "
-            "anything sneaky happens to its value, so remember that number.",
-            "Follow and I'll explain one money idea like this every single day, quick and simple."]
-    monkeypatch.setattr(llm, "chat_json", lambda *a, **k: {"narration": good})
-    planner.polish(scenes, {"final": "$1,819"})
-    assert scenes[1]["narration"] == good[1]
+GOOD_REWRITE = ["Here's a money myth almost everyone believes, and it's quietly costing them.",
+                "Say you put $1,000 in at 6 percent for ten years. You'd end up with {final}, and that's before "
+                "anything sneaky happens to its value, so remember that number.",
+                "Follow and I'll explain one money idea like this every single day, quick and simple."]
+
+
+def _fake_review(monkeypatch, *answers):
+    calls = []
+    it = iter(answers)
+    monkeypatch.setattr(llm, "chat_json", lambda system, user, **k: calls.append(user) or next(it))
+    return calls
+
+
+def test_review_accepts_good_rewrite_and_sees_real_values(monkeypatch):
+    scenes, plan = _polish_scenes(), {"title": "Inflation basics", "topic": "t"}
+    calls = _fake_review(monkeypatch, {"verdict": "ok", "problems": [], "narration": GOOD_REWRITE,
+                                       "texts": ["Inflation *myth*", None, None], "title": None})
+    result = planner.review(scenes, {"final": "$1,819"}, plan)
+    assert result["verdict"] == "ok" and scenes[1]["narration"] == GOOD_REWRITE[1]
+    assert scenes[0]["text"] == "Inflation *myth*" and plan["title"] == "Inflation basics"
+    assert "you'd have $1,819" in calls[0]                       # the checker reads the script with real numbers
 
 
 @pytest.mark.parametrize("bad", [
     ["one", "two"],                                                                    # wrong count
     ["Fine words here today.", "You'd have {total_paid}.", "Follow."],                 # placeholder that doesn't exist
     ["Fine words here today.", "You'd end up with $1,819 after ten years.", "Follow."],  # typed a computed number
-    ["Fine *words* here.", "You'd have {final}.", "Follow."],                          # markdown again
 ])
-def test_polish_rejects_bad_rewrite(monkeypatch, bad):
+def test_review_rewrite_that_breaks_rules_is_not_used(monkeypatch, bad):
     scenes = _polish_scenes()
     before = [s["narration"] for s in scenes]
-    monkeypatch.setattr(llm, "chat_json", lambda *a, **k: {"narration": bad})
-    planner.polish(scenes, {"final": "$1,819"})
+    answer = {"verdict": "ok", "problems": [], "narration": bad}
+    calls = _fake_review(monkeypatch, answer, answer)
+    assert planner.review(scenes, {"final": "$1,819"}, {"title": "t"})["verdict"] == "ok-draft-kept"
     assert [s["narration"] for s in scenes] == before
+    assert len(calls) == 2 and "broke these rules" in calls[1]     # it gets one chance to correct itself
+
+
+def test_review_fixes_a_story_that_contradicts_the_numbers(monkeypatch):
+    scenes, plan = _polish_scenes(), {"title": "Tech giants have thin margins", "topic": "t"}
+    _fake_review(monkeypatch, {"verdict": "fixed", "problems": ["hook claimed thin margins; data shows 25%"],
+                               "narration": GOOD_REWRITE, "texts": None, "title": "How much of each sale is profit?"})
+    result = planner.review(scenes, {"final": "$1,819"}, plan)
+    assert result == {"verdict": "fixed", "problems": ["hook claimed thin margins; data shows 25%"]}
+    assert plan["title"] == "How much of each sale is profit?"
+
+
+def test_review_rejects_broken_premise_or_unfixable_draft(monkeypatch):
+    _fake_review(monkeypatch, {"verdict": "broken", "problems": ["the chart shows the opposite"]})
+    with pytest.raises(planner.PlanError, match="opposite"):
+        planner.review(_polish_scenes(), {"final": "$1,819"}, {"title": "t"})
+    bad = {"verdict": "fixed", "problems": ["claim was false"], "narration": ["too", "short"]}
+    _fake_review(monkeypatch, bad, bad)
+    with pytest.raises(planner.PlanError, match="couldn't fix"):
+        planner.review(_polish_scenes(), {"final": "$1,819"}, {"title": "t"})
+
+
+def test_review_unavailable_keeps_draft(monkeypatch):
+    def down(*a, **k):
+        raise RuntimeError("rate limited")
+    monkeypatch.setattr(llm, "chat_json", down)
+    scenes = _polish_scenes()
+    assert planner.review(scenes, {"final": "$1,819"}, {"title": "t"})["verdict"] == "skipped"
+
+
+def test_rejected_plan_feedback_reaches_the_next_draft(monkeypatch):
+    cat = json.load(open(config.CATALOG_FILE))
+    prompts = []
+
+    def chat(system, user, **k):
+        prompts.append(user)
+        return {"topic": "x", "title": "x", "scenes": []}
+
+    monkeypatch.setattr(llm, "chat_json", chat)
+    brief = {"category": "company_financials", "hook_style": "myth_bust", "mode": "retry"}
+    plan = planner.make_plan(cat, [], {}, feedback="the numbers contradict the premise", brief=brief)
+    assert "rejected: the numbers contradict the premise" in prompts[0]
+    assert plan["category"] == "company_financials" and plan["hook_style"] == "myth_bust"
+
+
+def test_fact_checker_sees_what_charts_show(monkeypatch):
+    monkeypatch.setattr(data_sources, "sec_compare", _fake_sec_compare)
+    s = planner.enrich_scene({"type": "company_compare", "tickers": ["AAPL", "WMT"], "metric": "net_margin",
+                              "narration": "{name_1} keeps {value_1}."})
+    brief = planner._scene_brief(2, s, {})
+    assert brief["chart_shows"]["bars"] == ["Apple (FY25): 26.9%", "Walmart (FY26): 2.9%"]
+    assert brief["as_heard"] == "Apple keeps 26.9%."
 
 
 def test_placeholders_with_underscores_are_not_flagged():
@@ -420,7 +484,7 @@ def test_bad_retry_never_replaces_a_better_draft(monkeypatch):
            [{"type": "rule72", "rate": 0.07, "narration": "word " * 20}] + \
            [{"type": "outro", "text": "Follow", "narration": "Follow " + "word " * 9}]
     almost = {"topic": "A", "title": "x", "scenes": [dict(s) for s in good]}
-    almost["scenes"][2]["narration"] = "This one has *stars* in it " + "word " * 14
+    almost["scenes"][2]["narration"] = "This one says Apple made $383 billion " + "word " * 14   # a serious problem
     empty = {"topic": "A", "title": "x", "scenes": [{"type": s["type"], "text": "t"} for s in good]}
     replies = iter([almost, almost, empty])
     prompts = []
@@ -496,9 +560,160 @@ def test_present_value():
     p = _fin(_plan([{"type": "hook", "text": "h", "narration": "Hi."},
                     {"type": "present_value", "amount": 10000, "rate": "8%", "years": 10,
                      "narration": "{amount} in {years} years is worth {present_value} today, {discount_share} less."}]))
-    assert p["scenes"][1]["narration"] == "$10,000 in 10 years is worth $4,632 today, 54% less."
+    assert p["scenes"][1]["narration"] == "10,000 dollars in 10 years is worth 4,632 dollars today, 54 percent less."
 
 
 def test_catalog_is_finance_only():
     cat = json.load(open(config.CATALOG_FILE))
     assert "accounting_concepts" not in cat["categories"]
+
+
+# ---------------- run #4 regressions: figures from memory, no year, "13 dollar billion" ----------------
+def test_money_is_said_the_way_people_say_it():
+    s = planner.speakable
+    assert s("Walmart's net income was $13 billion") == "Walmart's net income was 13 billion dollars."
+    assert s("a loss of -$2.5 billion") == "a loss of minus 2.5 billion dollars."
+    assert s("It costs $13B") == "It costs 13 billion dollars."
+    assert s("You'd have $1,819 and pay $1 fee") == "You'd have 1,819 dollars and pay 1 dollar fee."
+    assert s("It falls to $55.37, from $100.00") == "It falls to 55 dollars and 37 cents, from 100 dollars."
+    assert s("a real return of 2.91% at 6 %") == "a real return of 2.91 percent at 6 percent."
+
+
+RUN4_DRAFT = {"topic": "Revenue vs profit", "title": "Apple made $383B but kept less than you think", "description": "d",
+              "scenes": [
+                  {"type": "hook", "text": "*Tech* profit myth", "narration": "You might think tech giants keep it all."},
+                  {"type": "sec_chart", "ticker": "AAPL", "metric": "revenue",
+                   "narration": "Apple reported revenue of $383 billion in its latest filing."},
+                  {"type": "point", "text": "Walmart", "narration": "Walmart's net income was $13 billion."},
+                  {"type": "growth", "principal": 1000, "rate": "7%", "years": 30,
+                   "narration": "Put $1,000 in at 7% for 30 years, starting at age 25, in an S&P 500 fund."},
+              ]}
+
+
+def test_figures_typed_from_memory_are_sent_back():
+    issues = " | ".join(planner._problems(RUN4_DRAFT))
+    assert "scene 2 types $383 billion itself" in issues
+    assert "scene 3 types $13 billion itself" in issues
+    assert "the title types $383B itself" in issues
+    assert "scene 4 types" not in issues          # calculator inputs, ages and 'S&P 500' are fine
+
+
+def test_typed_figures_never_reach_the_video(monkeypatch):
+    monkeypatch.setattr(data_sources, "sec", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("offline")))
+    draft = json.loads(json.dumps(RUN4_DRAFT))
+    draft["scenes"][0]["text"] = "Apple kept *$94 billion*"
+    p = _fin(draft)
+    spoken = " ".join(s["narration"] for s in p["scenes"])
+    assert "383" not in spoken and "13 billion" not in spoken and "1,000 dollars" in spoken
+    assert "94" not in p["scenes"][0]["text"] and "383" not in p["title"]
+
+
+def _fake_sec_compare(companies, metric):
+    return {"kind": "compare", "label": "Net profit margin", "unit": "%", "names": ["Apple", "Walmart"],
+            "years": [2025, 2026], "values": [26.9, 2.9], "source": data_sources.SEC_SOURCE}
+
+
+def _fake_sec(company, metric, years=5):
+    return {"kind": "bars", "label": "Apple revenue", "unit": "$", "name": "Apple", "labels": ["FY21", "FY25"],
+            "years": [2021, 2025], "values": [365.8e9, 416.2e9], "source": data_sources.SEC_SOURCE}
+
+
+def _fake_fred(series, years=10):
+    return {"kind": "series", "label": "US unemployment rate", "unit": "%", "freq": "m",
+            "dates": ["2016-01-01", "2026-09-01"], "values": [4.9, 4.3], "source": "Source: BLS via FRED"}
+
+
+def test_year_is_always_said_for_real_data(monkeypatch):
+    monkeypatch.setattr(data_sources, "sec", _fake_sec)
+    monkeypatch.setattr(data_sources, "sec_compare", _fake_sec_compare)
+    monkeypatch.setattr(data_sources, "fred", _fake_fred)
+    p = _fin(_plan([
+        {"type": "hook", "text": "h", "narration": "Hi."},
+        {"type": "sec_chart", "ticker": "Apple", "metric": "revenue", "narration": "{name} brought in {latest}."},
+        {"type": "company_compare", "tickers": ["AAPL", "WMT"], "metric": "net_margin",
+         "narration": "{name_1} keeps {value_1} of sales as profit, {name_2} keeps {value_2}."},
+        {"type": "fred_chart", "series": "UNRATE", "narration": "Unemployment went from {start} to {latest}."},
+        {"type": "sec_chart", "ticker": "AAPL", "metric": "revenue",
+         "narration": "In {latest_year}, revenue hit {latest}."}]))
+    n = [s["narration"] for s in p["scenes"]]
+    assert n[1] == "Apple brought in 416.2 billion dollars. That's for fiscal 2025."
+    assert n[2] == ("Apple keeps 26.9 percent of sales as profit, Walmart keeps 2.9 percent. Those are each company's "
+                    "latest full year, fiscal 2025 for Apple and fiscal 2026 for Walmart.")
+    assert n[3] == "Unemployment went from 4.9 percent to 4.3 percent. That's from 2016 to September 2026."
+    assert n[4] == "In fiscal 2025, revenue hit 416.2 billion dollars."         # already said: nothing added
+    issues = planner._narration_problems([{"type": "sec_chart", "narration": "Revenue hit {latest}."}])
+    assert issues and "which year" in issues[0]
+
+
+def test_placeholders_for_data_scenes_match(monkeypatch):
+    monkeypatch.setattr(data_sources, "sec", _fake_sec)
+    monkeypatch.setattr(data_sources, "sec_compare", _fake_sec_compare)
+    monkeypatch.setattr(data_sources, "fred", _fake_fred)
+    for s in [{"type": "sec_chart", "ticker": "AAPL", "metric": "revenue", "narration": "x"},
+              {"type": "company_compare", "tickers": ["AAPL", "WMT"], "metric": "net_margin", "narration": "x"},
+              {"type": "fred_chart", "series": "UNRATE", "narration": "x"}]:
+        assert set(planner.enrich_scene(dict(s))["values"]) == planner.provided_placeholders([s]), s["type"]
+
+
+def test_company_lookup_by_name_and_margins(monkeypatch):
+    monkeypatch.setattr(data_sources, "_sec_tickers", lambda: {
+        "AAPL": (320193, "Apple Inc."), "APLE": (1418121, "Apple Hospitality REIT, Inc."),
+        "WMT": (104169, "Walmart Inc."), "BRK-B": (1067983, "BERKSHIRE HATHAWAY INC")})
+    assert data_sources.resolve_ticker("Apple")[0] == "AAPL"
+    assert data_sources.resolve_ticker("walmart")[0] == "WMT"
+    assert data_sources.resolve_ticker("brk.b")[0] == "BRK-B"
+    with pytest.raises(ValueError):
+        data_sources.resolve_ticker("")
+    y = dt.date.today().year
+
+    def facts(cik):
+        def rows(vals):
+            return {"units": {"USD": [{"form": "10-K", "start": f"{yr - 1}-10-01", "end": f"{yr}-09-30", "val": v,
+                                       "filed": f"{yr}-11-01"} for yr, v in vals.items()]}}
+        return {"RevenueFromContractWithCustomerExcludingAssessedTax": rows({y - 2: 400.0, y - 1: 500.0}),
+                "NetIncomeLoss": rows({y - 3: 50.0, y - 2: 100.0, y - 1: 125.0})}
+
+    monkeypatch.setattr(data_sources, "_company_facts", facts)
+    c = data_sources.company_series("AAPL", "net_margin")
+    assert c["unit"] == "%" and c["series"] == {y - 2: 25.0, y - 1: 25.0}   # only years with both figures
+    cmp = data_sources.sec_compare(["AAPL", "WMT"], "revenue")
+    assert cmp["names"] == ["Apple", "Walmart"] and cmp["years"] == [y - 1, y - 1]
+
+
+def test_year_sentence_not_repeated_across_scenes(monkeypatch):
+    monkeypatch.setattr(data_sources, "sec_compare", _fake_sec_compare)
+    p = _fin(_plan([
+        {"type": "hook", "text": "h", "narration": "Hi."},
+        {"type": "company_compare", "tickers": ["AAPL", "WMT"], "metric": "revenue",
+         "narration": "{name_2} sold more: {value_2}."},
+        {"type": "company_compare", "tickers": ["AAPL", "WMT"], "metric": "net_margin",
+         "narration": "But {name_1} keeps {value_1}."}]))
+    said = " ".join(s["narration"] for s in p["scenes"])
+    assert said.count("latest full year") == 1
+
+
+def test_ages_and_counts_are_not_mistaken_for_facts():
+    allowed = planner._allowed_numbers([])
+    assert planner._unjustified("Start at 25 vs 35, retire by 65, over 40 years, top 3 tips", allowed) == []
+    assert planner._unjustified("Inflation hit 9.1% in 2022 and Apple made $94B", allowed) == ["9.1%", "2022", "$94B"]
+
+
+def test_auto_fixable_wording_does_not_block_a_fact_check_fix(monkeypatch):
+    scenes, plan = _polish_scenes(), {"title": "t"}
+    fixed = list(GOOD_REWRITE)
+    fixed[0] = "Here's a *money myth* almost everyone believes, and it's quietly costing them:"
+    _fake_review(monkeypatch, {"verdict": "fixed", "problems": ["x"], "narration": fixed})
+    assert planner.review(scenes, {"final": "$1,819"}, plan)["verdict"] == "fixed"
+    assert planner.speakable(scenes[0]["narration"]).endswith("quietly costing them.")
+    assert "*" not in planner.speakable(scenes[0]["narration"])
+
+
+def test_wording_issues_alone_dont_trigger_redrafts(monkeypatch):
+    cat = json.load(open(config.CATALOG_FILE))
+    draft = {"topic": "A fresh topic", "title": "x", "scenes":
+             [{"type": "hook", "text": "h", "narration": "word " * 20}] +
+             [{"type": "point", "text": "p", "narration": "Here it is: " + "word " * 18} for _ in range(3)] +
+             [{"type": "rule72", "rate": 0.07, "narration": "word " * 20}, {"type": "outro", "narration": "word " * 10}]}
+    calls = _fake_review(monkeypatch, draft, draft, draft)
+    planner.make_plan(cat, [], {})
+    assert len(calls) == 1

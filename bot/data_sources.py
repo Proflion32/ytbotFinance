@@ -7,6 +7,7 @@ with a citation. The S&P 500 index on FRED is deliberately NOT included: S&P Dow
 Jones Indices prohibits reproduction without written permission."""
 import datetime as dt
 import functools
+import re
 
 import requests
 
@@ -37,9 +38,11 @@ SEC_METRICS = {
     "operating_income": ["OperatingIncomeLoss"],
     "rnd": ["ResearchAndDevelopmentExpense"],
 }
-SEC_LABELS = {"revenue": "Revenue", "net_income": "Net income",
-              "operating_income": "Operating income", "rnd": "R&D spending"}
-
+# margins are computed from two reported figures for the same fiscal year
+SEC_MARGINS = {"net_margin": "net_income", "operating_margin": "operating_income"}
+SEC_LABELS = {"revenue": "Revenue", "net_income": "Net income", "operating_income": "Operating income",
+              "rnd": "R&D spending", "net_margin": "Net profit margin", "operating_margin": "Operating margin"}
+ALL_SEC_METRICS = list(SEC_METRICS) + list(SEC_MARGINS)
 
 def fred(series_id: str, years: int = 10) -> dict:
     if series_id not in FRED_SERIES:
@@ -63,7 +66,7 @@ def fred(series_id: str, years: int = 10) -> dict:
         raise RuntimeError("not enough observations")
     latest = obs[-1][0][:7] if meta["freq"] == "m" else obs[-1][0][:4]
     return {
-        "kind": "series", "label": meta["label"], "unit": meta["unit"],
+        "kind": "series", "label": meta["label"], "unit": meta["unit"], "freq": meta["freq"],
         "dates": [d for d, _ in obs], "values": [v for _, v in obs],
         "source": f"Source: {meta['source']} ({series_id}), latest {latest}",
     }
@@ -75,6 +78,52 @@ def _sec_tickers() -> dict:
                      headers={"User-Agent": config.SEC_USER_AGENT}, timeout=30)
     r.raise_for_status()
     return {v["ticker"].upper(): (int(v["cik_str"]), v["title"]) for v in r.json().values()}
+
+
+NAME_OVERRIDES = {"JPM": "JPMorgan Chase", "NVDA": "Nvidia", "AMD": "AMD", "IBM": "IBM", "META": "Meta",
+                  "GOOGL": "Alphabet", "GOOG": "Alphabet", "KO": "Coca-Cola", "PG": "Procter & Gamble",
+                  "BRK-B": "Berkshire Hathaway", "BRK-A": "Berkshire Hathaway", "HD": "Home Depot"}
+_SUFFIX = re.compile(r"[,\s]+(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|holdings?|group|"
+                     r"n\.?v|s\.?a|ag|se|lp|llc|the)\.?$", re.I)
+
+
+def short_name(title: str, ticker: str = "") -> str:
+    """'Apple Inc.' -> 'Apple', 'NVIDIA CORP' -> 'Nvidia', for on-screen labels and narration."""
+    if ticker.upper() in NAME_OVERRIDES:
+        return NAME_OVERRIDES[ticker.upper()]
+    name = title.strip()
+    if name.isupper():
+        name = " ".join(w if len(w) <= 3 and w.isalpha() and w not in {"THE", "AND"} else w.title()
+                        for w in name.split())
+    prev = None
+    while prev != name:
+        prev, name = name, _SUFFIX.sub("", name).strip(" ,.")
+    return name or title
+
+
+def resolve_ticker(value: str) -> tuple[str, int, str]:
+    """Accepts a ticker ('AAPL', 'brk.b') or a company name ('Apple', 'Walmart'). Returns (ticker, cik, title)."""
+    tickers = _sec_tickers()
+    key = str(value or "").upper().replace(".", "-").strip()
+    if not key:
+        raise ValueError("no ticker given")
+    if key in tickers:
+        return key, *tickers[key]
+    wanted = short_name(str(value)).lower()
+    exact = [(t, c, n) for t, (c, n) in tickers.items() if short_name(n, t).lower() == wanted]
+    starts = [(t, c, n) for t, (c, n) in tickers.items() if short_name(n, t).lower().startswith(wanted)]
+    for found in (exact, starts):
+        if found:
+            return min(found, key=lambda x: (len(x[0]), x[0]))   # shortest ticker = usually the main listing
+    raise ValueError(f"company {value!r} not found in SEC list")
+
+
+@functools.lru_cache(maxsize=16)
+def _company_facts(cik: int) -> dict:
+    r = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json",
+                     headers={"User-Agent": config.SEC_USER_AGENT}, timeout=30)
+    r.raise_for_status()
+    return r.json().get("facts", {}).get("us-gaap", {})
 
 
 def _annual_by_fiscal_year(rows: list) -> dict:
@@ -93,33 +142,51 @@ def _annual_by_fiscal_year(rows: list) -> dict:
     return {k: v for k, (v, _) in best.items()}
 
 
-def sec(ticker: str, metric: str, years: int = 5) -> dict:
-    if metric not in SEC_METRICS:
-        raise ValueError(f"metric {metric} not supported")
-    key = ticker.upper().replace(".", "-").strip()
-    tickers = _sec_tickers()
-    if key not in tickers:
-        raise ValueError(f"ticker {ticker} not found in SEC list")
-    cik, name = tickers[key]
-    r = requests.get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json",
-                     headers={"User-Agent": config.SEC_USER_AGENT}, timeout=30)
-    r.raise_for_status()
-    facts = r.json().get("facts", {}).get("us-gaap", {})
+def _reported(cik: int, metric: str) -> dict:
+    facts = _company_facts(cik)
     best = None
     for tag in SEC_METRICS[metric]:
         annual = _annual_by_fiscal_year(facts.get(tag, {}).get("units", {}).get("USD", []))
         if annual and (best is None or max(annual) > max(best) or
                        (max(annual) == max(best) and len(annual) > len(best))):
             best = annual
-    if not best:
-        raise RuntimeError(f"no annual {metric} data for {ticker}")
-    if max(best) < dt.date.today().year - 2:
-        raise RuntimeError(f"{ticker} {metric} data is stale (latest FY{max(best)})")
-    yrs = sorted(best)[-years:]
-    return {
-        "kind": "bars",
-        "label": f"{name.title()} {SEC_LABELS[metric].lower()}",
-        "labels": [f"FY{str(y)[2:]}" for y in yrs],
-        "values": [best[y] for y in yrs],
-        "source": "Source: SEC EDGAR, company 10-K filings",
-    }
+    return best or {}
+
+
+def company_series(company: str, metric: str) -> dict:
+    """{fiscal_year: value} for one company. Money in dollars; margins in percent."""
+    if metric not in ALL_SEC_METRICS:
+        raise ValueError(f"metric {metric} not supported")
+    ticker, cik, title = resolve_ticker(company)
+    if metric in SEC_MARGINS:
+        rev, inc = _reported(cik, "revenue"), _reported(cik, SEC_MARGINS[metric])
+        series, unit = {y: inc[y] / rev[y] * 100 for y in set(rev) & set(inc) if rev[y]}, "%"
+    else:
+        series, unit = _reported(cik, metric), "$"
+    if not series:
+        raise RuntimeError(f"no annual {metric} data for {company}")
+    if max(series) < dt.date.today().year - 2:
+        raise RuntimeError(f"{company} {metric} data is stale (latest FY{max(series)})")
+    return {"ticker": ticker, "name": short_name(title, ticker), "unit": unit, "series": series}
+
+
+SEC_SOURCE = "Source: SEC EDGAR, company 10-K filings"
+
+
+def sec(company: str, metric: str, years: int = 5) -> dict:
+    c = company_series(company, metric)
+    yrs = sorted(c["series"])[-years:]
+    return {"kind": "bars", "label": f"{c['name']} {SEC_LABELS[metric].lower()}", "unit": c["unit"],
+            "name": c["name"], "labels": [f"FY{str(y)[2:]}" for y in yrs], "years": yrs,
+            "values": [c["series"][y] for y in yrs], "source": SEC_SOURCE}
+
+
+def sec_compare(companies: list, metric: str) -> dict:
+    """Each company's latest full fiscal year, side by side."""
+    rows = [company_series(c, metric) for c in companies]
+    if len({r["ticker"] for r in rows}) != len(rows):
+        raise ValueError("compare needs different companies")
+    latest = [max(r["series"]) for r in rows]
+    return {"kind": "compare", "label": SEC_LABELS[metric], "unit": rows[0]["unit"],
+            "names": [r["name"] for r in rows], "years": latest,
+            "values": [r["series"][y] for r, y in zip(rows, latest)], "source": SEC_SOURCE}

@@ -71,15 +71,18 @@ def main():
             sys.exit(f"could not read plan {args.plan}")
         plan = planner.finalize(raw)
     else:
+        feedback, brief = "", None
         for attempt in range(2):
-            raw = planner.make_plan(catalog, history, insights)
+            raw = planner.make_plan(catalog, history, insights, feedback=feedback, brief=brief)
             try:
-                plan = planner.finalize(raw, polish_script=True)  # 2nd LLM pass for natural speech
+                plan = planner.finalize(raw, polish_script=True)  # fact-check + polish against the real numbers
                 break
             except planner.PlanError as e:
                 print(f"[plan] rejected ({e}); writing a new plan")
                 if attempt == 1:
                     raise
+                feedback = str(e)
+                brief = {"category": raw["category"], "hook_style": raw["hook_style"], "mode": raw["selection_mode"]}
     print(f"[plan] {plan['title']}  ({plan.get('category')}, {plan.get('hook_style')}, {plan.get('selection_mode', 'manual')})")
 
     # 3. voice for every scene first

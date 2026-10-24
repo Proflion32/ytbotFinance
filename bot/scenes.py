@@ -303,7 +303,8 @@ class SpecScene(Scene):
             b = Rectangle(width=w * 0.7, height=h, fill_color=col, fill_opacity=1, stroke_width=0)
             b.move_to([x, base_y + (h / 2 if v >= 0 else -h / 2), 0])
             bars.add(b)
-            labels.add(fit(txt(finance.money_short(v), 17, C.FG, bold=True), w * 0.85)
+            label = f"{v:.1f}%" if d.get("unit") == "%" else finance.money_short(v)
+            labels.add(fit(txt(label, 17, C.FG, bold=True), w * 0.85)
                        .next_to(b, UP if v >= 0 else DOWN, buff=0.08))
             years.add(txt(d["labels"][k], 15, C.MUTED).move_to([x, -1.8, 0]))
         axis = Line([-1.95, base_y, 0], [1.95, base_y, 0], color=C.MUTED, stroke_width=2)
@@ -311,6 +312,35 @@ class SpecScene(Scene):
         self.play(LaggedStart(*[GrowFromEdge(b, DOWN if v >= 0 else UP) for b, v in zip(bars, vals)],
                               lag_ratio=0.25), run_time=self.rt(0.4, 1.0, 3.5))
         self.play(FadeIn(labels), run_time=0.4)
+
+    def b_company_compare(self, s, dur):
+        d = s["data"]
+        vals = d["values"]
+        pct_unit = d.get("unit") == "%"
+        top = max(abs(v) for v in vals) or 1
+        title = fit(txt(d["label"], 24, C.FG, bold=True)).move_to(UP * 2.85)
+        sub = txt("each company's latest fiscal year", 16, C.MUTED).next_to(title, DOWN, buff=0.12)
+        colors = [C.BLUE, C.GOLD, C.ACCENT]
+        rows = VGroup()
+        for k, (name, v, y) in enumerate(zip(d["names"], vals, d["years"])):
+            head = VGroup(txt(name, 22, C.FG, bold=True), txt(f"FY{str(y)[2:]}", 16, C.MUTED)).arrange(RIGHT, buff=0.2)
+            fit(head, 3.9)
+            col = C.RED if v < 0 else colors[k % 3]
+            bar = Rectangle(width=max(2.3 * abs(v) / top, 0.05), height=0.5, fill_color=col, fill_opacity=1,
+                            stroke_width=0)
+            val = fit(txt(f"{v:.1f}%" if pct_unit else finance.money_short(v), 26, col, bold=True), 1.4)
+            rows.add(VGroup(head, bar, val))
+        y = 1.55
+        for row in rows:
+            row[0].move_to([-1.9 + row[0].width / 2, y, 0])
+            row[1].move_to([-1.9 + row[1].width / 2, y - 0.5, 0])
+            row[2].next_to(row[1], RIGHT, buff=0.15)
+            y -= 1.3
+        self.play(FadeIn(title), FadeIn(sub), FadeIn(self._footer(d["source"]).next_to(sub, DOWN, buff=0.1)),
+                  *[FadeIn(r[0]) for r in rows], run_time=0.4)
+        self.play(LaggedStart(*[GrowFromEdge(r[1], LEFT) for r in rows], lag_ratio=0.35),
+                  run_time=self.rt(0.35, 0.8, 2.5))
+        self.play(*[FadeIn(r[2], shift=LEFT * 0.1) for r in rows], run_time=0.4)
 
 
 def render(spec: dict, dur: float, out_dir: Path, idx: int) -> Path:

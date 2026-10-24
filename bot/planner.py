@@ -32,8 +32,15 @@ Scene types (pick 5-8 scenes; every scene needs "type", "tone" and "narration"; 
      placeholders: {present_value} {amount} {rate} {years} {discount_share} (how much smaller, as %)
 - "rule72": {"rate": decimal}   placeholders: {years_to_double} {exact_years}
 - "inflation": {"amount": number, "rate": decimal, "years": int}   placeholders: {real_value} {lost_pct}
-- "fred_chart": {"series": one of %FRED%}   placeholders: {latest} {start}
-- "sec_chart": {"ticker": "US ticker e.g. AAPL", "metric": one of ["revenue","net_income","operating_income","rnd"]}   placeholders: {latest} {first} {latest_year}
+- "fred_chart": {"series": one of %FRED%}
+     placeholders: {latest} {start} {latest_date} (e.g. "September 2026") {start_year}
+- "sec_chart": one company over its last 5 fiscal years, from its SEC filings.
+     {"ticker": "US ticker e.g. AAPL", "metric": one of %SEC%}
+     placeholders: {latest} {first} {latest_year} (e.g. "fiscal 2025") {first_year} {name}
+- "company_compare": 2-3 companies side by side, each company's latest fiscal year, from SEC filings.
+     {"tickers": ["AAPL", "WMT"], "metric": one of %SEC%}
+     USE THIS to compare companies (e.g. revenue vs profit margin of a tech giant and a retailer).
+     placeholders: {name_1} {value_1} {year_1}, {name_2} {value_2} {year_2}, {name_3} {value_3} {year_3}
 - "outro": narration is ONE short sentence that sums up the takeaway. No call to action and no "text": the
      channel's standard sign-off is added automatically.
 Calculator scenes also offer their inputs as placeholders: {principal} {monthly} {amount} {rate} {years}.
@@ -61,9 +68,17 @@ with clean animated charts and equations (no people, no stock footage).
 Rules:
 - Educational only. Never tell viewers to buy, sell or hold any specific security, and never predict prices.
 - Company and macro data scenes illustrate a concept; describe them neutrally.
+- NEVER state real-world facts or figures from memory: no company results, prices, index levels, interest or
+  inflation rates, or dates of events. They go out of date and are often wrong. Real figures come ONLY from the
+  fred_chart, sec_chart and company_compare placeholders, which are pulled live from official sources.
+- Whenever you mention a real figure, say what year or date it is from, using its year placeholder.
+- You can't see the real data values yet, so don't build the story on a guess about them (like "Apple's margin is
+  thin"). Set data scenes up neutrally ("let's look at the real numbers") and let the reveal make the point.
+  A fact-checker rewrites claims to match the real numbers before the video is made.
 - NEVER write a computed result yourself, anywhere: not in narration, on-screen text, title or description.
   That includes words like "double", "triple" or "half" describing a computed result; use {ratio} or {multiple} instead.
-  Use the placeholders (e.g. {final}). Inputs you chose (like "$500 a month" or "7%") may be written directly.
+  Use the placeholders (e.g. {final}). The only numbers you may type are the inputs of a calculator scene in this
+  video (like "$500 a month" or "7%"), small counts, and ages.
 - A placeholder only exists if a scene that calculates it is in THIS video. If you want to say a number, include the
   calculator or chart scene that produces it; otherwise make the point without a number.
 - Include at least one calculator or real-data chart scene: show the idea with numbers, don't only talk about it.
@@ -76,7 +91,7 @@ Rules:
 Return ONLY a JSON object with keys:
 topic, title, description (2 short sentences), tags (5-10 short strings), scenes (list).
 """ + SCENE_SPEC.replace("%FRED%", json.dumps(list(data_sources.FRED_SERIES))).replace(
-    "%TONES%", json.dumps(config.TONES))
+    "%SEC%", json.dumps(data_sources.ALL_SEC_METRICS)).replace("%TONES%", json.dumps(config.TONES))
 
 DISCLAIMER = "Educational content, not financial advice."
 PLACEHOLDER = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}")
@@ -123,7 +138,8 @@ def _performance_notes(insights: dict) -> str:
 
 
 DEMO_TYPES = {"growth", "compare_growth", "real_return", "present_value", "loan", "rule72", "inflation",
-              "fred_chart", "sec_chart"}
+              "fred_chart", "sec_chart", "company_compare"}
+DATA_TYPES = {"fred_chart", "sec_chart", "company_compare"}
 
 
 def provided_placeholders(scenes: list) -> set:
@@ -150,9 +166,13 @@ def provided_placeholders(scenes: list) -> set:
         elif t == "inflation":
             out |= {"real_value", "lost_pct", "amount", "rate", "years"}
         elif t == "fred_chart":
-            out |= {"latest", "start"}
+            out |= {"latest", "start", "latest_date", "start_year"}
         elif t == "sec_chart":
-            out |= {"latest", "first", "latest_year"}
+            out |= {"latest", "first", "latest_year", "first_year", "name"}
+        elif t == "company_compare":
+            n = len(s["tickers"]) if isinstance(s.get("tickers"), list) else 0
+            for i in range(1, n + 1):
+                out |= {f"name_{i}", f"value_{i}", f"year_{i}"}
     return out
 
 
@@ -166,6 +186,74 @@ def _placeholder_problems(plan: dict, scenes: list) -> list[str]:
             out.append(f"{place} uses {{{name}}}, but no scene in this video calculates it "
                        f"(available: {', '.join(sorted(have)) or 'none'}). Add the calculator scene that produces it, "
                        f"or make the point without that number")
+    return out
+
+
+INPUT_KEYS = ("principal", "monthly", "amount", "years", "rate", "nominal_rate", "inflation")
+RATE_KEYS = ("rate", "nominal_rate", "inflation")
+NUMBER_NAMES = re.compile(r"S&P\s?500|Fortune\s?500|Russell\s?2000|401\s?\(?k\)?|403\s?\(?b\)?|529\s+plans?|"
+                          r"50/30/20|24/7|rule of 72|\b(?:age|aged)\s+\d+|\b\d+\s*-?\s*years?\s*-?\s*old\b|"
+                          r"\b(?:your|their|his|her|my)\s+\d0s\b", re.I)
+MULT = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12, "k": 1e3, "m": 1e6, "b": 1e9, "bn": 1e9}
+
+
+def _allowed_numbers(scenes: list) -> list:
+    """Numbers a script may type: calculator inputs in this video, small counts, and 72 for the rule of 72."""
+    vals = [float(i) for i in range(13)] + [100.0]
+    if any(s.get("type") == "rule72" for s in scenes):
+        vals.append(72.0)
+    for s in scenes:
+        if not isinstance(s, dict):
+            continue
+        items = (s.get("result") or {}).get("items") or s.get("items") or []
+        for d in [s.get("params") or s] + [i for i in items if isinstance(i, dict)]:
+            for k in INPUT_KEYS:
+                if k not in d:
+                    continue
+                try:
+                    x = _number(d[k], percent_ok=True)
+                except (ValueError, TypeError):
+                    continue
+                vals.append(x)
+                if k in RATE_KEYS:
+                    r = x if str(d[k]).strip().endswith("%") or x <= 1 else x / 100
+                    vals += [r, r * 100]
+    return vals
+
+
+def _typed_numbers(text: str) -> list:
+    """(as written, value) for every number typed in text, ignoring placeholders and names like S&P 500."""
+    t = NUMBER_NAMES.sub(" ", PLACEHOLDER.sub(" ", str(text or "")))
+    out = []
+    for m in re.finditer(r"\$?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(thousand|million|billion|trillion|bn\b|k\b|m\b|b\b)?%?",
+                         t, re.I):
+        try:
+            v = float(m.group(1).replace(",", "")) * MULT.get((m.group(2) or "").lower(), 1)
+        except ValueError:
+            continue
+        out.append((m.group(0).strip(), v))
+    return out
+
+
+def _unjustified(text: str, allowed: list) -> list:
+    """Typed numbers that no calculator input explains. Plain whole numbers up to 100 with no $, %, decimals or
+    'billion' are let through: they're ages, durations and counts ('start at 25', '30 years'), not facts."""
+    return [raw for raw, v in _typed_numbers(text)
+            if not re.fullmatch(r"\d{1,3}", raw) or v > 100
+            if not any(abs(v - a) <= max(abs(v) * 0.005, 1e-9) for a in allowed)]
+
+
+def _typed_number_problems(plan: dict, scenes: list) -> list[str]:
+    allowed = _allowed_numbers(scenes)
+    out = []
+    where = [(f"scene {i}", s.get(k)) for i, s in enumerate(scenes, 1) for k in ("narration", "text", "title")]
+    where += [("the title", plan.get("title")), ("the description", plan.get("description"))]
+    for place, text in where:
+        bad = _unjustified(text, allowed)
+        if bad:
+            out.append(f"{place} types {', '.join(sorted(set(bad)))} itself. Real figures must come from data "
+                       f"placeholders and results from calculator placeholders; only type inputs of a calculator "
+                       f"scene in this video")
     return out
 
 
@@ -191,6 +279,7 @@ def _problems(plan: dict) -> list[str]:
     if dicts and not any(s.get("type") in DEMO_TYPES for s in dicts):
         out.append("include at least one calculator or real-data chart scene that shows the idea with numbers")
     out += _placeholder_problems(plan, dicts)
+    out += _typed_number_problems(plan, dicts)
     out += _narration_problems(dicts)
     return out
 
@@ -212,13 +301,17 @@ def _narration_problems(scenes: list) -> list[str]:
             out.append(f"scene {i}: {{multiple}}/{{ratio}} already say 'times'; don't add another 'times' after them")
         if re.search(r"[≠≈→×÷=<>^]", bare):
             out.append(f"scene {i}: say maths symbols in words in the narration")
+        used = set(PLACEHOLDER.findall(n))
+        if s.get("type") in DATA_TYPES and used & {"latest", "first", "start", "value_1", "value_2", "value_3"} \
+                and not used & {"latest_year", "first_year", "latest_date", "start_year", "year_1", "year_2", "year_3"}:
+            out.append(f"scene {i}: say which year the data is from, using its year placeholder")
         if s.get("type") == "equation" and len(PLACEHOLDER.sub("x", n).split()) < 14:
             out.append(f"scene {i}: an equation scene must read the formula out loud in words and say what it means")
     return out
 
 
-def make_plan(catalog: dict, history: list, insights: dict) -> dict:
-    brief = choose_brief(catalog, history, insights)
+def make_plan(catalog: dict, history: list, insights: dict, feedback: str = "", brief: dict | None = None) -> dict:
+    brief = brief or choose_brief(catalog, history, insights)
     recent = [h["topic"] for h in history[-60:] if h.get("topic")]
     user = (
         f"Category: {brief['category']} - {catalog['categories'][brief['category']]}\n"
@@ -228,6 +321,9 @@ def make_plan(catalog: dict, history: list, insights: dict) -> dict:
         + ("\n".join(f"- {t}" for t in recent[-40:]) or "- (none yet)")
         + "\n\nPick a fresh, specific topic in this category and write the full plan."
     )
+    if feedback:
+        user += (f"\n\nA previous plan for this video was rejected: {feedback}\nWrite a different plan whose story "
+                 "holds up whatever the real numbers turn out to be.")
     base_user = user
     best, best_rank = None, None
     for attempt in range(3):
@@ -249,7 +345,7 @@ def make_plan(catalog: dict, history: list, insights: dict) -> dict:
         rank = (len(hard), len(issues))
         if best is None or rank < best_rank:
             best, best_rank = plan, rank
-        if not issues:
+        if not hard:     # wording problems get fixed by the fact-check pass and speakable(); don't burn a retry
             break
         print(f"[plan] attempt {attempt + 1} needs fixes: {issues}")
         # always ask for fixes to the best draft so far, so a bad retry can't wipe out a good one
@@ -326,6 +422,18 @@ def _as_point(scene: dict, why: str) -> dict:
     return {"type": "point", "narration": narration, "text": text, "title": "", "tone": scene.get("tone", "")}
 
 
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December"]
+
+
+def _month_year(date: str, freq: str = "m") -> str:
+    return date[:4] if freq == "a" else f"{MONTHS[int(date[5:7]) - 1]} {date[:4]}"
+
+
+def _sec_fmt(unit: str):
+    return (lambda v: finance.pct(v / 100, 1)) if unit == "%" else (lambda v: finance.money(v, True))
+
+
 def enrich_scene(s: dict) -> dict:
     t = s.get("type")
     s["narration"] = str(s.get("narration") or "")
@@ -378,12 +486,25 @@ def enrich_scene(s: dict) -> dict:
                 fmt = lambda v: finance.money(v, True)
             else:
                 fmt = lambda v: f"{v:,.0f}"
-            s.update(data=d, values={"latest": fmt(d["values"][-1]), "start": fmt(d["values"][0])})
+            s.update(data=d, values={"latest": fmt(d["values"][-1]), "start": fmt(d["values"][0]),
+                                     "latest_date": _month_year(d["dates"][-1], d.get("freq", "m")),
+                                     "start_year": d["dates"][0][:4]})
         elif t == "sec_chart":
-            d = data_sources.sec(str(s.get("ticker", "")), str(s.get("metric", "revenue")))
-            s.update(data=d, values={"latest": finance.money(d["values"][-1], True),
-                                     "first": finance.money(d["values"][0], True),
-                                     "latest_year": "fiscal 20" + d["labels"][-1][2:]})
+            company = s.get("ticker") or s.get("company") or s.get("symbol") or ""
+            d = data_sources.sec(str(company), str(s.get("metric", "revenue")))
+            fmt = _sec_fmt(d["unit"])
+            s.update(data=d, values={"latest": fmt(d["values"][-1]), "first": fmt(d["values"][0]),
+                                     "latest_year": f"fiscal {d['years'][-1]}",
+                                     "first_year": f"fiscal {d['years'][0]}", "name": d["name"]})
+        elif t == "company_compare":
+            companies = s.get("tickers") or s.get("companies") or []
+            if not isinstance(companies, list) or not 2 <= len(companies) <= 3:
+                raise ValueError("needs 2-3 tickers")
+            d = data_sources.sec_compare([str(c) for c in companies], str(s.get("metric", "revenue")))
+            fmt, vals = _sec_fmt(d["unit"]), {}
+            for i, (n, v, y) in enumerate(zip(d["names"], d["values"], d["years"]), 1):
+                vals.update({f"name_{i}": n, f"value_{i}": fmt(v), f"year_{i}": f"fiscal {y}"})
+            s.update(data=d, values=vals)
         elif t == "equation":
             latex = str(s.get("latex") or "").strip().strip("$")
             if not latex:
@@ -446,9 +567,33 @@ SYMBOL_WORDS = {"≠": " isn't the same as ", "≈": " about ", "→": " to ", "
                 "&": " and ", "≥": " at least ", "≤": " at most ", "π": " pi "}
 
 
+def _say_money(t: str) -> str:
+    """'$13 billion' -> '13 billion dollars' (voices read the first as '13 dollar billion'),
+    '$1,819' -> '1,819 dollars', '$55.37' -> '55 dollars and 37 cents', '6%' -> '6 percent'."""
+    words = {"k": "thousand", "m": "million", "b": "billion", "bn": "billion", "t": "trillion"}
+
+    def big(m):
+        unit = m.group(3).lower()
+        return f"{'minus ' if m.group(1) else ''}{m.group(2)} {words.get(unit, unit)} dollars"
+
+    def cents(m):
+        d, c = m.group(2), int(m.group(3))
+        dollars = f"{d} dollar{'' if d == '1' else 's'}"
+        return f"{'minus ' if m.group(1) else ''}{dollars}" + (f" and {c} cent{'' if c == 1 else 's'}" if c else "")
+
+    def plain(m):
+        return f"{'minus ' if m.group(1) else ''}{m.group(2)} dollar{'' if m.group(2) == '1' else 's'}"
+
+    t = re.sub(r"(-)?\$\s?(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion|trillion)\b", big, t, flags=re.I)
+    t = re.sub(r"(-)?\$(\d[\d,]*(?:\.\d+)?)\s?(bn|[kmbt])\b", big, t, flags=re.I)
+    t = re.sub(r"(-)?\$(\d[\d,]*)\.(\d\d)\b", cents, t)
+    t = re.sub(r"(-)?\$(\d[\d,]*(?:\.\d+)?)", plain, t)
+    return re.sub(r"(\d)\s?%", r"\1 percent", t)
+
+
 def speakable(text: str) -> str:
     """Last line of defence before text reaches the voice: nothing it would read out wrongly."""
-    t = str(text)
+    t = _say_money(str(text))
     t = re.sub(r"[*_`#]+", "", t)                       # markdown emphasis
     for sym, word in SYMBOL_WORDS.items():
         t = t.replace(sym, word)
@@ -464,84 +609,182 @@ def speakable(text: str) -> str:
     return t
 
 
-# ---------------- second pass: make the script sound like a person ----------------
-POLISH_SYSTEM = """You are the script editor for a finance YouTube Shorts channel. You receive the scene list of one
-video with its draft narration. Rewrite ONLY the narration so it sounds like a warm, natural human host and
-explains the idea clearly to a beginner. Keep the meaning, the order and roughly the same length
-(the whole video 95-130 words). Keep every number correct: use the placeholders exactly as given (they're filled
-in later with the values shown), never type a computed number yourself, and keep any input numbers the draft
-states. Fix anything inaccurate or confusing.
+# ---------------- second pass: fact-check the story against the real numbers, then polish ----------------
+REVIEW_SYSTEM = """You are the script editor and fact-checker for a finance YouTube Shorts channel. The draft script
+was written BEFORE the real numbers were known. You now get every scene with what's on screen, the real numbers it
+shows, and the draft narration: with {placeholders}, and as "as_heard" with the real values filled in.
+
+1. Check the story against the REAL numbers. Every claim must match them: bigger or smaller, thin or huge, rose or
+   fell, most or least, surprising or expected. The hook's question or myth must be answered by what the video
+   actually shows, the takeaway must follow from the numbers, and nothing may contradict anything else.
+2. Rewrite the narration so it is true, clear to a beginner, flows naturally from scene to scene, and sounds like a
+   warm human host. Keep the scene order and roughly the same length (95-130 words in total). If the hook or
+   point on-screen text, or the video title, is false or doesn't match the story, rewrite it too.
+3. Give a verdict: "ok" if nothing was false or illogical (you only polished the wording), "fixed" if something was
+   wrong and your rewrite fixes it, or "broken" if the video is built on a premise the real numbers contradict and
+   rewording can't save it.
+
+Number rules: use the placeholders exactly as given, never type a computed result or a real-world figure yourself,
+and only type numbers that are inputs of a calculator scene (they're listed in each scene's inputs).
 """ + SPOKEN_RULES + """
-Return ONLY JSON: {"narration": ["scene 1 narration", "scene 2 narration", ...]} with exactly one string per scene."""
+Return ONLY JSON:
+{"verdict": "ok" | "fixed" | "broken", "problems": ["what was wrong, in a few words", ...],
+ "narration": ["scene 1 narration", ...one per scene],
+ "texts": ["new on-screen text for that scene, or null to keep it", ...one per scene],
+ "title": "new video title, or null to keep it"}"""
 
 
-def _numbers(text: str) -> set:
-    """Digit numbers in text, normalised: '$1,000' -> '1000', '6%' -> '6', '7.50' -> '7.5'."""
-    out = set()
-    for m in re.findall(r"\d[\d,]*(?:\.\d+)?", str(text)):
-        v = float(m.replace(",", ""))
-        out.add(f"{v:g}")
-    return out
-
-
-def _input_numbers(s: dict) -> set:
-    """Numbers the scene's own inputs justify saying (rates both as 0.06 and 6)."""
-    vals = []
-    for d in [s.get("params") or {}] + [it for it in (s.get("result") or {}).get("items", [])]:
-        for k, v in d.items():
-            if isinstance(v, (int, float)) and k in ("principal", "monthly", "amount", "years", "rate",
-                                                     "nominal_rate", "inflation"):
-                vals.append(v)
-                if k in ("rate", "nominal_rate", "inflation"):
-                    vals.append(round(v * 100, 4))
-    return {f"{float(v):g}" for v in vals}
+def _chart_summary(s: dict) -> dict | None:
+    """What a data scene's chart shows, in words the fact-checker can reason about."""
+    d = s.get("data")
+    if not d:
+        return None
+    if d["kind"] == "series":
+        fmt = (lambda v: f"{v:.1f}%") if d["unit"] == "%" else (lambda v: f"{v:,.0f}")
+        vals, dates = d["values"], d["dates"]
+        hi, lo = max(range(len(vals)), key=vals.__getitem__), min(range(len(vals)), key=vals.__getitem__)
+        return {"chart": d["label"], "first": f"{dates[0][:7]}: {fmt(vals[0])}", "latest": f"{dates[-1][:7]}: {fmt(vals[-1])}",
+                "highest": f"{dates[hi][:7]}: {fmt(vals[hi])}", "lowest": f"{dates[lo][:7]}: {fmt(vals[lo])}"}
+    fmt = (lambda v: f"{v:.1f}%") if d.get("unit") == "%" else finance.money_short
+    if d["kind"] == "bars":
+        return {"chart": d["label"], "bars": [f"{lab}: {fmt(v)}" for lab, v in zip(d["labels"], d["values"])]}
+    return {"chart": f"{d['label']}, each company's latest fiscal year",
+            "bars": [f"{n} (FY{str(y)[2:]}): {fmt(v)}" for n, y, v in zip(d["names"], d["years"], d["values"])]}
 
 
 def _scene_brief(i: int, s: dict, global_vals: dict) -> dict:
-    keys = sorted(set(s.get("values", {})) | set(global_vals))
+    local = s.get("values", {})
     b = {"scene": i, "type": s.get("type"), "draft_narration": s.get("narration", ""),
-         "placeholders_available": {k: s.get("values", {}).get(k, global_vals.get(k)) for k in keys}}
-    for k in ("text", "title", "latex", "legend", "params"):
+         "as_heard": _fill(s.get("narration", ""), local, global_vals)[0],
+         "placeholders_available": {k: local.get(k, global_vals.get(k)) for k in sorted(set(local) | set(global_vals))}}
+    for k in ("text", "title"):
+        if s.get(k):
+            b["on_screen_" + k] = _fill(s[k], local, global_vals)[0]
+    for k in ("latex", "legend"):
         if s.get(k):
             b[k] = s[k]
+    if s.get("params"):
+        b["inputs"] = s["params"]
     if s.get("type") == "compare_growth":
-        b["items"] = [{k: it[k] for k in ("label", "principal", "rate", "years", "monthly")}
-                      for it in s["result"]["items"]]
-    if s.get("data"):
-        b["chart"] = s["data"]["label"]
+        b["inputs"] = [{k: it[k] for k in ("label", "principal", "rate", "years", "monthly")}
+                       for it in s["result"]["items"]]
+    chart = _chart_summary(s)
+    if chart:
+        b["chart_shows"] = chart
     return b
 
 
-def polish(scenes: list, global_vals: dict) -> None:
-    """One extra LLM pass that rewrites narration for natural speech. Keeps the original if anything looks off."""
-    briefs = [_scene_brief(i, s, global_vals) for i, s in enumerate(scenes, 1)]
-    try:
-        out = llm.chat_json(POLISH_SYSTEM, json.dumps(briefs, ensure_ascii=False, indent=1), temperature=0.6,
-                            effort="low")
-        new = out.get("narration")
-        if not isinstance(new, list) or len(new) != len(scenes) or not all(isinstance(x, str) and x.strip()
-                                                                           for x in new):
-            raise ValueError("wrong shape")
-        for s, n in zip(scenes, new):
-            used = set(PLACEHOLDER.findall(n))
-            allowed = set(s.get("values", {})) | set(global_vals)
-            if used - allowed:
-                raise ValueError(f"unknown placeholders {used - allowed}")
-            extra = _numbers(PLACEHOLDER.sub("", n)) - _numbers(s["narration"]) - _input_numbers(s)
-            if extra:
-                raise ValueError(f"editor typed numbers the draft didn't have: {sorted(extra)}")
-        words = sum(len(PLACEHOLDER.sub("x", n).split()) for n in new)
-        draft = sum(len(PLACEHOLDER.sub("x", s["narration"]).split()) for s in scenes)
-        if not min(80, int(draft * 0.7)) <= words <= max(155, int(draft * 1.4)):
-            raise ValueError(f"{words} words (draft had {draft})")
-        issues = _narration_problems([{**s, "narration": n} for s, n in zip(scenes, new)])
-        if issues:
-            raise ValueError("; ".join(issues))
-        for s, n in zip(scenes, new):
-            s["narration"] = n
-        print("[plan] narration polished")
-    except Exception as e:
-        print(f"[plan] polish skipped, keeping the draft ({e})")
+def _review_errors(out: dict, scenes: list, global_vals: dict, allowed: list) -> list[str]:
+    """Rule checks on the fact-checker's rewrite (the same rules the first draft must follow)."""
+    new, texts, title = out.get("narration"), out.get("texts"), out.get("title")
+    if not isinstance(new, list) or len(new) != len(scenes) or not all(isinstance(x, str) and x.strip() for x in new):
+        return [f"'narration' must be a list of {len(scenes)} non-empty strings"]
+    errors = []
+    for i, (s, n) in enumerate(zip(scenes, new), 1):
+        unknown = set(PLACEHOLDER.findall(n)) - set(s.get("values", {})) - set(global_vals)
+        if unknown:
+            errors.append(f"scene {i} uses unknown placeholders {sorted(unknown)}")
+        bad = _unjustified(n, allowed)
+        if bad:
+            errors.append(f"scene {i} types {bad} itself; use placeholders")
+    words = sum(len(PLACEHOLDER.sub("x", n).split()) for n in new)
+    draft = sum(len(PLACEHOLDER.sub("x", s["narration"]).split()) for s in scenes)
+    if not min(80, int(draft * 0.7)) <= words <= max(155, int(draft * 1.4)):
+        errors.append(f"the script is {words} words; keep it between 95 and 130")
+    # markdown, colons, "times times" and missing years are fixed automatically later; reading formulas isn't
+    errors += [p for p in _narration_problems([{**s, "narration": n} for s, n in zip(scenes, new)])
+               if "read the formula" in p]
+    if texts is not None:
+        if not isinstance(texts, list) or len(texts) != len(scenes):
+            errors.append(f"'texts' must be a list of {len(scenes)} entries (null to keep)")
+        else:
+            for i, (s, t) in enumerate(zip(scenes, texts), 1):
+                if isinstance(t, str) and t.strip() and s.get("type") in ("hook", "point"):
+                    if len(t) > 90 or set(PLACEHOLDER.findall(t)) - set(s.get("values", {})) - set(global_vals) \
+                            or _unjustified(t, allowed):
+                        errors.append(f"scene {i} on-screen text must be short, use valid placeholders and no typed numbers")
+    if isinstance(title, str) and title.strip():
+        if len(title) > 90 or set(PLACEHOLDER.findall(title)) - set(global_vals) or _unjustified(title, allowed):
+            errors.append("the title must be under 90 characters, use valid placeholders and no typed numbers")
+    return errors
+
+
+def review(scenes: list, global_vals: dict, plan: dict) -> dict:
+    """Fact-checks the draft against the real numbers and rewrites it. Raises PlanError if the story can't be saved."""
+    payload = {"video_title": plan.get("title"), "topic": plan.get("topic"),
+               "scenes": [_scene_brief(i, s, global_vals) for i, s in enumerate(scenes, 1)]}
+    user, allowed, verdict, problems = json.dumps(payload, ensure_ascii=False, indent=1), _allowed_numbers(scenes), "", []
+    for attempt in range(2):
+        try:
+            out = llm.chat_json(REVIEW_SYSTEM, user, temperature=0.4, effort="medium")
+        except Exception as e:
+            print(f"[plan] story check unavailable ({e}); keeping the draft")
+            return {"verdict": "skipped", "problems": [str(e)[:200]]}
+        verdict = str(out.get("verdict", "")).strip().lower()
+        problems = [str(p) for p in (out.get("problems") or [])][:8]
+        if verdict == "broken":
+            raise PlanError("the fact-check found the real numbers contradict the video's premise: "
+                            + ("; ".join(problems) or "no details given"))
+        errors = _review_errors(out, scenes, global_vals, allowed)
+        if not errors:
+            for s, n in zip(scenes, out["narration"]):
+                s["narration"] = n
+            for s, t in zip(scenes, out.get("texts") or [None] * len(scenes)):
+                if isinstance(t, str) and t.strip() and s.get("type") in ("hook", "point"):
+                    s["text"] = t
+            if isinstance(out.get("title"), str) and out["title"].strip():
+                plan["title"] = out["title"]
+            print(f"[plan] story check: {verdict or 'ok'}" + (f" - {'; '.join(problems)}" if problems else ""))
+            return {"verdict": verdict or "ok", "problems": problems}
+        print(f"[plan] story check rewrite broke rules ({'; '.join(errors)})")
+        user += "\n\nYour previous answer broke these rules. Return the full corrected JSON:\n- " + "\n- ".join(errors)
+    if verdict == "fixed":   # the draft is known to be wrong and no valid fix came back: don't ship it
+        raise PlanError("the fact-check found problems it couldn't fix within the rules: " + "; ".join(problems))
+    print("[plan] story check passed the draft but its rewrite broke rules; keeping the draft wording")
+    return {"verdict": "ok-draft-kept", "problems": problems}
+
+
+def _drop_unjustified(text: str, allowed: list) -> str:
+    kept = []
+    for sentence in re.split(r"(?<=[.!?])\s+", str(text or "")):
+        bad = _unjustified(sentence, allowed)
+        if bad:
+            print(f"[plan] dropped sentence with typed-in number(s) {bad}: {sentence!r}")
+            continue
+        kept.append(sentence)
+    return " ".join(kept).strip()
+
+
+def _add_year(s: dict, narration: str, earlier: str = "") -> str:
+    """If a real figure is spoken without its year, add a short sentence saying when it's from.
+    Skipped when an earlier scene already said those years (no repeating the same sentence)."""
+    v, d = s.get("values") or {}, s.get("data")
+    if s.get("type") not in DATA_TYPES or not d or not narration:
+        return narration
+    t = s["type"]
+    if t == "fred_chart":
+        values, years = [v["latest"], v["start"]], [v["latest_date"], v["start_year"], v["latest_date"][-4:]]
+    elif t == "sec_chart":
+        values, years = [v["latest"], v["first"]], [v["latest_year"], v["first_year"]] + [str(y) for y in d["years"]]
+    else:
+        n = len(d["names"])
+        values = [v[f"value_{i}"] for i in range(1, n + 1)]
+        years = [v[f"year_{i}"] for i in range(1, n + 1)] + [str(y) for y in d["years"]]
+    if not any(x in narration for x in values) or any(y in narration for y in years) \
+            or all(y in earlier for y in years[:max(1, len(years) - len(d.get("years", [])))]):
+        return narration
+    if t == "fred_chart":
+        add = f"That's from {v['start_year']} to {v['latest_date']}." if v["start"] in narration \
+            else f"That's as of {v['latest_date']}."
+    elif t == "sec_chart":
+        add = f"That covers {v['first_year']} to {v['latest_year']}." if v["first"] in narration \
+            else f"That's for {v['latest_year']}."
+    else:
+        ys = [v[f"year_{i}"] for i in range(1, len(d["names"]) + 1)]
+        add = f"Those are {ys[0]} figures." if len(set(ys)) == 1 else \
+            "Those are each company's latest full year, " + \
+            " and ".join(f"{y} for {name}" for y, name in zip(ys, d["names"])) + "."
+    return f"{narration.rstrip()} {add}"
 
 
 class PlanError(RuntimeError):
@@ -573,15 +816,24 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
         for k, v in s.get("values", {}).items():
             global_vals.setdefault(k, v)
     if polish_script:
-        polish(scenes, global_vals)
+        plan["review"] = review(scenes, global_vals, plan)
 
+    allowed = _allowed_numbers(scenes)
+    earlier = ""
     for s in scenes:
         local = s.get("values", {})
-        s["narration"] = speakable(_fill_narration(s["narration"], local, global_vals))
+        narration = _drop_unjustified(s["narration"], allowed)          # facts typed from memory never air
+        narration = _add_year(s, _fill_narration(narration, local, global_vals), earlier)
+        earlier += " " + narration
+        s["narration"] = speakable(narration)
         if s["narration"] == ".":
             s["narration"] = ""
         for key in ("text", "title"):
             if s.get(key):
+                if _unjustified(s[key], allowed):
+                    print(f"[plan] replaced on-screen {key} with typed-in numbers: {s[key]!r}")
+                    s[key] = "" if key == "title" else " ".join(PLACEHOLDER.sub("", s.get("title") or "").split()) \
+                        or " ".join(re.sub(r"\S*\d\S*", "", s["narration"]).split()[:7])
                 s[key], _ = _fill(s[key], local, global_vals)
         tone = str(s.get("tone", "")).strip("[] ").lower()
         if tone not in config.TONES:
@@ -597,18 +849,18 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
         raise PlanError(f"only {len(scenes)} scenes / {words} words survived validation")
 
     plan["scenes"] = scenes
-    plan["uses_real_data"] = any(s["type"] in ("fred_chart", "sec_chart") for s in scenes)
+    plan["uses_real_data"] = any(s["type"] in DATA_TYPES for s in scenes)
     plan["scene_types"] = [s["type"] for s in scenes]
     plan["primary_format"] = next((s["type"] for s in scenes if s["type"] not in ("hook", "point", "outro")), "text")
 
-    # title: placeholders allowed; if one can't be filled, fall back to the topic
+    # title: placeholders allowed; if one can't be filled or it types numbers itself, fall back to the topic
     title, missing = _fill(plan.get("title") or plan.get("topic") or "", {}, global_vals)
-    if missing or not title.strip():
+    if missing or not title.strip() or _unjustified(plan.get("title") or "", allowed):
         title = str(plan.get("topic") or "One money idea in 45 seconds")
     title = _clean_meta(re.sub(r"#shorts", "", title, flags=re.I))[:88].rstrip()
     plan["title"] = f"{title} #Shorts"
 
-    desc, _ = _fill(plan.get("description") or "", {}, global_vals)
+    desc, _ = _fill(_drop_unjustified(plan.get("description") or "", allowed), {}, global_vals)
     desc = _clean_meta(desc)
     sources = sorted({s["data"]["source"] for s in scenes if s.get("data")})
     parts = [desc] + sources + [DISCLAIMER] if DISCLAIMER.lower() not in desc.lower() else [desc] + sources
