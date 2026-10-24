@@ -12,7 +12,7 @@ Every scene also gets "tone": how the narrator should sound, one of %TONES%.
 Sound like an energetic, curious human host: the hook is usually "excited", reveals of a big number "excited" or "dramatic",
 explanations "cheerful" or "authoritatively", warnings about costly mistakes "serious". Vary it; don't use one tone throughout.
 
-Scene types (pick 5-8 scenes; every scene needs "type", "tone" and "narration"; optional short "title" shown on screen, max 4 words):
+Scene types (use the scenes the idea needs, at most 10; every scene needs "type", "tone" and "narration"; optional short "title" shown on screen, max 4 words):
 - "hook": {"text": "<= 9 words shown big; wrap 1-2 key words in *asterisks* to colour them"}
 - "point": {"text": "<= 12 words key takeaway; *asterisks* to colour words"}
 - "equation": {"latex": "valid LaTeX math, no $ signs; write words and multi-letter names with \\text{}, e.g. r_{\\text{real}}, \\text{EPS}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
@@ -39,7 +39,8 @@ Scene types (pick 5-8 scenes; every scene needs "type", "tone" and "narration"; 
      placeholders: {latest} {first} {latest_year} (e.g. "fiscal 2025") {first_year} {name}
 - "company_compare": 2-3 companies side by side, each company's latest fiscal year, from SEC filings.
      {"tickers": ["AAPL", "WMT"], "metric": one of %SEC%}
-     USE THIS to compare companies (e.g. revenue vs profit margin of a tech giant and a retailer).
+     USE THIS to compare companies, not several sec_chart scenes. To compare profitability use metric
+     "net_margin" so the video actually shows each company's margin.
      placeholders: {name_1} {value_1} {year_1}, {name_2} {value_2} {year_2}, {name_3} {value_3} {year_3}
 - "outro": narration is ONE short sentence that sums up the takeaway. No call to action and no "text": the
      channel's standard sign-off is added automatically.
@@ -63,7 +64,7 @@ SPOKEN_RULES = """How the narration must sound (it is read aloud by a text-to-sp
 - Each number must mean exactly what its placeholder says; don't reuse one placeholder to mean something else.
 """
 
-SYSTEM = """You write scripts for a YouTube Shorts channel that explains one money, investing or finance idea in 35-50 seconds,
+SYSTEM = """You write scripts for a YouTube Shorts channel that explains one money, investing or finance idea clearly,
 with clean animated charts and equations (no people, no stock footage).
 Rules:
 - Educational only. Never tell viewers to buy, sell or hold any specific security, and never predict prices.
@@ -82,7 +83,9 @@ Rules:
 - A placeholder only exists if a scene that calculates it is in THIS video. If you want to say a number, include the
   calculator or chart scene that produces it; otherwise make the point without a number.
 - Include at least one calculator or real-data chart scene: show the idea with numbers, don't only talk about it.
-- Total narration 95-130 words.
+- There's no target length. Make the video as long as the idea needs to be genuinely clear and useful, and no
+  longer: every scene and sentence must earn its place. Never pad, never repeat a point or a number, and don't
+  cut a step the viewer needs to follow the reasoning.
 - Scene 1 must be a "hook" that matches the requested hook style; the last scene must be "outro".
 - Every claim must be accurate and standard (as taught in a university finance course), and the scenes
   must actually demonstrate the claim the video makes.
@@ -94,6 +97,10 @@ topic, title, description (2 short sentences), tags (5-10 short strings), scenes
     "%SEC%", json.dumps(data_sources.ALL_SEC_METRICS)).replace("%TONES%", json.dumps(config.TONES))
 
 DISCLAIMER = "Educational content, not financial advice."
+# No target length: a video is as long as its idea needs. These only catch broken or runaway scripts
+# (YouTube Shorts can be up to 3 minutes; ~230 spoken words is about 95 seconds).
+MIN_WORDS, MAX_WORDS = 50, 230
+MAX_SCENES = 10
 PLACEHOLDER = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}")
 
 
@@ -170,7 +177,8 @@ def provided_placeholders(scenes: list) -> set:
         elif t == "sec_chart":
             out |= {"latest", "first", "latest_year", "first_year", "name"}
         elif t == "company_compare":
-            n = len(s["tickers"]) if isinstance(s.get("tickers"), list) else 0
+            companies = s.get("tickers") or s.get("companies")
+            n = len(companies) if isinstance(companies, list) else 0
             for i in range(1, n + 1):
                 out |= {f"name_{i}", f"value_{i}", f"year_{i}"}
     return out
@@ -198,8 +206,10 @@ MULT = {"thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12, "k": 
 
 
 def _allowed_numbers(scenes: list) -> list:
-    """Numbers a script may type: calculator inputs in this video, small counts, and 72 for the rule of 72."""
-    vals = [float(i) for i in range(13)] + [100.0]
+    """Numbers a script may type with $, % or decimals: calculator inputs in this video, '$1' / '0%' / '100%'
+    (for 'every $1 of sales'), and 72 for the rule of 72. Plain whole numbers like '25' or '30' are always fine
+    (see _unjustified), but '7%' or '$5' must come from an input, never from memory."""
+    vals = [0.0, 1.0, 100.0]
     if any(s.get("type") == "rule72" for s in scenes):
         vals.append(72.0)
     for s in scenes:
@@ -266,13 +276,16 @@ def _problems(plan: dict) -> list[str]:
     dicts = [s for s in scenes if isinstance(s, dict)]
     if len(dicts) != len(scenes):
         out.append("every scene must be a JSON object")
-    if not 4 <= len(dicts) <= 9:
-        out.append(f"use 5-8 scenes (you used {len(dicts)})")
+    if not 3 <= len(dicts) <= MAX_SCENES:
+        out.append(f"use at most {MAX_SCENES} scenes, and at least a hook, a demonstration and an outro "
+                   f"(you used {len(dicts)})")
     if dicts and dicts[0].get("type") != "hook":
         out.append("scene 1 must be type 'hook'")
     words = sum(len(PLACEHOLDER.sub("x", str(s.get("narration", ""))).split()) for s in dicts)
-    if not 80 <= words <= 150:
-        out.append(f"total narration must be 95-130 words (you wrote {words})")
+    if words < MIN_WORDS:
+        out.append(f"the narration is too thin to explain anything ({words} words)")
+    elif words > MAX_WORDS:
+        out.append(f"the script runs too long ({words} words); cut what doesn't help the viewer")
     for k in ("title", "topic"):
         if not isinstance(plan.get(k), str) or not plan.get(k).strip():
             out.append(f"'{k}' must be a non-empty string")
@@ -338,7 +351,7 @@ def make_plan(catalog: dict, history: list, insights: dict, feedback: str = "", 
         topic = str(plan.get("topic", ""))
         if any(difflib.SequenceMatcher(None, topic.lower(), t.lower()).ratio() > 0.8 for t in recent):
             issues.append(f"'{topic}' is too close to a past topic; choose something clearly different")
-        # structural problems are serious; wording problems get fixed later by polish() and speakable()
+        # structural problems are serious; wording problems get fixed later by review() and speakable()
         soft = set(_narration_problems([s for s in plan.get("scenes") or [] if isinstance(s, dict)])) \
             if isinstance(plan.get("scenes"), list) else set()
         hard = [i for i in issues if i not in soft]
@@ -618,7 +631,8 @@ shows, and the draft narration: with {placeholders}, and as "as_heard" with the 
    fell, most or least, surprising or expected. The hook's question or myth must be answered by what the video
    actually shows, the takeaway must follow from the numbers, and nothing may contradict anything else.
 2. Rewrite the narration so it is true, clear to a beginner, flows naturally from scene to scene, and sounds like a
-   warm human host. Keep the scene order and roughly the same length (95-130 words in total). If the hook or
+   warm human host. Keep the scene order. Cut filler, repetition and anything that doesn't help the viewer
+   understand, but keep every step the explanation needs: a tighter script beats a longer one. If the hook or
    point on-screen text, or the video title, is false or doesn't match the story, rewrite it too (on-screen text
    at most 9 words).
 3. Give a verdict: "ok" if nothing was false or illogical (you only polished the wording), "fixed" if something was
@@ -689,9 +703,8 @@ def _review_errors(out: dict, scenes: list, global_vals: dict, allowed: list) ->
         if bad:
             errors.append(f"scene {i} types {bad} itself; use placeholders")
     words = sum(len(PLACEHOLDER.sub("x", n).split()) for n in new)
-    draft = sum(len(PLACEHOLDER.sub("x", s["narration"]).split()) for s in scenes)
-    if not min(80, int(draft * 0.7)) <= words <= 140:
-        errors.append(f"the script is {words} words; keep it between 95 and 130")
+    if not MIN_WORDS <= words <= MAX_WORDS:
+        errors.append(f"the script is {words} words; keep it between {MIN_WORDS} and {MAX_WORDS}")
     # markdown, colons, "times times" and missing years are fixed automatically later; reading formulas isn't
     errors += [p for p in _narration_problems([{**s, "narration": n} for s, n in zip(scenes, new)])
                if "read the formula" in p]
@@ -756,9 +769,11 @@ def _drop_unjustified(text: str, allowed: list) -> str:
     return " ".join(kept).strip()
 
 
-def _add_year(s: dict, narration: str, earlier: str = "") -> str:
+def _add_year(s: dict, narration: str, said: set | None = None) -> str:
     """If a real figure is spoken without its year, add a short sentence saying when it's from.
-    Skipped when an earlier scene already said those years (no repeating the same sentence)."""
+    `said` remembers which company/series already had its year spoken, so "Walmart's revenue in fiscal 2026...
+    its profit that year..." doesn't get a repeat, but a different company with the same year still gets one."""
+    said = set() if said is None else said
     v, d = s.get("values") or {}, s.get("data")
     if s.get("type") not in DATA_TYPES or not d or not narration:
         return narration
@@ -771,9 +786,16 @@ def _add_year(s: dict, narration: str, earlier: str = "") -> str:
         n = len(d["names"])
         values = [v[f"value_{i}"] for i in range(1, n + 1)]
         years = [v[f"year_{i}"] for i in range(1, n + 1)] + [str(y) for y in d["years"]]
-    if not any(x in narration for x in values) or any(y in narration for y in years) \
-            or all(y in earlier for y in years[:max(1, len(years) - len(d.get("years", [])))]):
+    entity = (t, d.get("name") or tuple(d.get("names") or ()) or d.get("label"),
+              v.get("latest_year") or v.get("latest_date") or tuple(d.get("years") or ()))
+    if not any(x in narration for x in values):
         return narration
+    if any(y in narration for y in years):
+        said.add(entity)
+        return narration
+    if entity in said and not (t == "sec_chart" and v["first"] in narration):
+        return narration
+    said.add(entity)
     if t == "fred_chart":
         add = f"That's from {v['start_year']} to {v['latest_date']}." if v["start"] in narration \
             else f"That's as of {v['latest_date']}."
@@ -820,12 +842,11 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
         plan["review"] = review(scenes, global_vals, plan)
 
     allowed = _allowed_numbers(scenes)
-    earlier = ""
+    said_years = set()
     for s in scenes:
         local = s.get("values", {})
         narration = _drop_unjustified(s["narration"], allowed)          # facts typed from memory never air
-        narration = _add_year(s, _fill_narration(narration, local, global_vals), earlier)
-        earlier += " " + narration
+        narration = _add_year(s, _fill_narration(narration, local, global_vals), said_years)
         s["narration"] = speakable(narration)
         if s["narration"] == ".":
             s["narration"] = ""
@@ -846,7 +867,7 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
     words = sum(len(s["narration"].split()) for s in scenes)
     if strict and scenes[0]["type"] != "hook":
         raise PlanError("the video would start without its hook")
-    if strict and (len(scenes) < 4 or words < 70):
+    if strict and (len(scenes) < 3 or words < MIN_WORDS):
         raise PlanError(f"only {len(scenes)} scenes / {words} words survived validation")
 
     plan["scenes"] = scenes

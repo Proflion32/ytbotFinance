@@ -89,7 +89,16 @@ def test_garbage_scenes_and_tags():
 def test_problems_flags_bad_structure():
     assert planner._problems({"scenes": "x"}) == ["'scenes' must be a non-empty list"]
     issues = planner._problems({"title": "t", "topic": "t", "scenes": [{"type": "point", "narration": "too short"}]})
-    assert any("hook" in i for i in issues) and any("words" in i for i in issues) and any("5-8" in i for i in issues)
+    assert any("hook" in i for i in issues) and any("too thin" in i for i in issues) \
+        and any("at most 10 scenes" in i for i in issues)
+    # length itself is not a target: anything between the safety limits passes
+    for n_words in (60, 120, 200):
+        plan = {"title": "t", "topic": "t", "scenes": [{"type": "hook", "text": "h", "narration": "w " * (n_words - 20)},
+                                                       {"type": "rule72", "rate": 0.07, "narration": "w " * 20}]}
+        assert not any("words" in i for i in planner._problems(plan))
+    too_long = {"title": "t", "topic": "t", "scenes": [{"type": "hook", "text": "h", "narration": "w " * 240},
+                                                       {"type": "rule72", "rate": 0.07, "narration": "w"}]}
+    assert any("runs too long" in i for i in planner._problems(too_long))
 
 
 def test_fallback_point_drops_numbers_it_no_longer_has(monkeypatch):
@@ -724,3 +733,31 @@ def test_money_before_a_comma_and_voice_chunks():
     from bot import tts
     chunks = tts._chunks("One. Two three. Four five six.", 190)
     assert chunks == ["One. Two three. Four five six."]          # one request, natural flow
+
+
+def test_year_not_repeated_for_same_company_year(monkeypatch):
+    monkeypatch.setattr(data_sources, "sec", _fake_sec)
+    p = _fin(_plan([{"type": "hook", "text": "h", "narration": "Hi."},
+                    {"type": "sec_chart", "ticker": "AAPL", "metric": "revenue", "narration": "Revenue was {latest} in {latest_year}."},
+                    {"type": "sec_chart", "ticker": "AAPL", "metric": "net_income", "narration": "Profit that year was {latest}."}]))
+    assert "That's for" not in p["scenes"][2]["narration"]
+
+
+def test_rates_and_prices_from_memory_are_caught_even_when_small():
+    allowed = planner._allowed_numbers([{"type": "growth", "principal": 1000, "rate": 0.06, "years": 10}])
+    assert planner._unjustified("Mortgage rates are near 7% and a coffee costs $5.", allowed) == ["7%", "$5"]
+    assert planner._unjustified("Grow $1,000 at 6% for 10 years; every $1 counts, not 0% or 100%.", allowed) == []
+
+
+def test_year_is_said_per_company(monkeypatch):
+    def sec(company, metric, years=5):
+        name = "Apple" if company == "AAPL" else "Xyz"
+        return {**_fake_sec(company, metric), "name": name, "label": f"{name} {metric}"}
+    monkeypatch.setattr(data_sources, "sec", sec)
+    p = _fin(_plan([{"type": "hook", "text": "h", "narration": "Hi."},
+                    {"type": "sec_chart", "ticker": "AAPL", "metric": "revenue", "narration": "Revenue was {latest} in {latest_year}."},
+                    {"type": "sec_chart", "ticker": "XYZ", "metric": "net_income", "narration": "Xyz made {latest}."},
+                    {"type": "sec_chart", "ticker": "XYZ", "metric": "revenue", "narration": "Its sales hit {latest}."}]))
+    n = [s["narration"] for s in p["scenes"]]
+    assert n[2].endswith("That's for fiscal 2025.")      # different company: its year is said
+    assert "That's for" not in n[3]                       # same company again: not repeated

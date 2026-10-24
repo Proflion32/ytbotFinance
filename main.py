@@ -128,7 +128,7 @@ def main():
         "category": plan.get("category"), "hook_style": plan.get("hook_style"),
         "primary_format": plan.get("primary_format"), "scene_types": plan.get("scene_types"),
         "uses_real_data": plan.get("uses_real_data"), "duration_s": round(t0, 1),
-        "length_bucket": "short" if t0 < 40 else "mid" if t0 < 50 else "long",
+        "length_bucket": "under_40s" if t0 < 40 else "40_60s" if t0 < 60 else "over_60s",   # analytics learns what works
         "selection_mode": plan.get("selection_mode"), "privacy": config.UPLOAD_PRIVACY, "voice": plan["voice"],
     })
     config.HISTORY_FILE.write_text(json.dumps(history, indent=2))
