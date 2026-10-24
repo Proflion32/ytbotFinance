@@ -15,20 +15,24 @@ from . import config
 
 # Curated list so the LLM can't invent series IDs. freq: m = monthly, a = annual.
 FRED_SERIES = {
-    "CPIAUCSL": {"label": "US inflation (CPI, yearly change)", "transform": "yoy", "unit": "%", "freq": "m",
-                 "source": "US Bureau of Labor Statistics via FRED"},
+    "CPIAUCSL": {"label": "US inflation rate (% change in prices over a year)", "transform": "yoy", "unit": "%",
+                 "freq": "m", "source": "US Bureau of Labor Statistics via FRED",
+                 "about": "the US inflation RATE: how much consumer prices rose compared with a year earlier, in %. "
+                          "Not the price level itself."},
     "FEDFUNDS": {"label": "US Fed funds rate", "transform": "level", "unit": "%", "freq": "m",
-                 "source": "Federal Reserve via FRED"},
+                 "source": "Federal Reserve via FRED", "about": "the Federal Reserve's main short-term interest rate, in %"},
     "DGS10": {"label": "US 10-year Treasury yield", "transform": "level", "unit": "%", "freq": "m",
-              "source": "Federal Reserve via FRED"},
+              "source": "Federal Reserve via FRED", "about": "the interest rate on 10-year US government bonds, in %"},
     "MORTGAGE30US": {"label": "US 30-year mortgage rate", "transform": "level", "unit": "%", "freq": "m",
-                     "source": "Freddie Mac via FRED"},
+                     "source": "Freddie Mac via FRED", "about": "the average 30-year fixed US mortgage rate, in %"},
     "UNRATE": {"label": "US unemployment rate", "transform": "level", "unit": "%", "freq": "m",
-               "source": "US Bureau of Labor Statistics via FRED"},
+               "source": "US Bureau of Labor Statistics via FRED", "about": "the share of the US labour force out of work, in %"},
     "PSAVERT": {"label": "US personal saving rate", "transform": "level", "unit": "%", "freq": "m",
-                "source": "US Bureau of Economic Analysis via FRED"},
+                "source": "US Bureau of Economic Analysis via FRED",
+                "about": "the share of after-tax income US households save, in %"},
     "MEHOINUSA672N": {"label": "US median household income (inflation-adjusted)", "transform": "level",
-                      "unit": "$", "freq": "a", "source": "US Census Bureau via FRED"},
+                      "unit": "$", "freq": "a", "source": "US Census Bureau via FRED",
+                      "about": "the middle US household's yearly income, adjusted for inflation, in dollars"},
 }
 
 SEC_METRICS = {

@@ -201,8 +201,47 @@ def _espeak(text: str, out: Path) -> list[dict]:
 
 
 # ---------------- entry point ----------------
+LEAD_KEEP_S, TAIL_KEEP_S = 0.04, 0.08   # breath of silence kept around each scene's speech
+
+
+def _trim_edges(path: Path, words: list[dict]) -> tuple[float, list[dict]]:
+    """Cuts the silence voices put before and after a clip (Kokoro adds ~0.4 s each side, which made ~1.3 s of
+    dead air between scenes) and moves the word timings to match. Returns (new length, words)."""
+    import numpy as np
+    try:
+        with wave.open(str(path), "rb") as w:
+            params = w.getparams()
+            if params.sampwidth != 2:
+                return duration(path), words
+            audio = np.frombuffer(w.readframes(params.nframes), dtype="<i2").reshape(-1, params.nchannels)
+    except (wave.Error, EOFError, ValueError) as e:   # never lose a voiced scene over a trim
+        print(f"[tts] couldn't trim silence ({e}); keeping the clip as is")
+        return duration(path), words
+    loud = np.flatnonzero(np.abs(audio).max(axis=1) > 32768 * 10 ** (-45 / 20))
+    if loud.size == 0:
+        return duration(path), words
+    rate = params.framerate
+    start = max(int(loud[0] - LEAD_KEEP_S * rate), 0)
+    end = min(int(loud[-1] + TAIL_KEEP_S * rate), len(audio))
+    with wave.open(str(path), "wb") as w:
+        w.setparams(params)
+        w.writeframes(audio[start:end].tobytes())
+    shift = start / rate
+
+    def moved(t):
+        return None if t is None else max(t - shift, 0.0)
+
+    return (end - start) / rate, [{**x, "start": moved(x.get("start")), "end": moved(x.get("end"))} for x in words]
+
+
 def synthesize(text: str, out: Path, tone: str = "", engine: str | None = None) -> tuple[float, list[dict], str]:
-    """Writes `out` (.wav) and returns (seconds, word timings, engine actually used)."""
+    """Writes `out` (.wav) and returns (seconds, word timings, engine actually used), with edge silence trimmed."""
+    length, words, used = _synthesize(text, out, tone, engine)
+    length, words = _trim_edges(out, words)
+    return length, words, used
+
+
+def _synthesize(text: str, out: Path, tone: str = "", engine: str | None = None) -> tuple[float, list[dict], str]:
     text = re.sub(r"\[[^\]]*\]", "", text).strip()   # never speak stray tags
     engine = engine or config.TTS_ENGINE
     if engine == "orpheus":

@@ -98,7 +98,7 @@ def main():
     # 4. visuals, timed to each scene's narration
     all_words, clips, audios, t0 = [], [], [], 0.0
     for i, (s, (voice, length, words)) in enumerate(zip(plan["scenes"], voiced)):
-        dur = math.ceil((length + config.SCENE_PAD_S) * config.FPS) / config.FPS
+        dur = math.ceil(max(length + config.SCENE_PAD_S, scenes.min_duration(s)) * config.FPS) / config.FPS
         s["duration"] = dur
         all_words += shift_words(words, t0)
         raw_clip = scenes.render(s, dur, out, i)

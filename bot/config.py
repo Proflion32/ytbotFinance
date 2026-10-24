@@ -51,7 +51,7 @@ OUTRO_CTA = _env("OUTRO_CTA", "Follow for one money idea a day.")
 
 # --- Video ---
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
-SCENE_PAD_S = 0.35            # breathing room after each scene's narration
+SCENE_PAD_S = 0.3             # breathing room after each scene's narration
 CURRENCY = _env("CURRENCY_SYMBOL", "$")
 FONT = _env("VIDEO_FONT", "Inter")
 MUSIC_VOLUME = float(_env("MUSIC_VOLUME", "0.07"))

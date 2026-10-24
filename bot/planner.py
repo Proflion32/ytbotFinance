@@ -32,7 +32,7 @@ Scene types (use the scenes the idea needs, at most 10; every scene needs "type"
      placeholders: {present_value} {amount} {rate} {years} {discount_share} (how much smaller, as %)
 - "rule72": {"rate": decimal}   placeholders: {years_to_double} {exact_years}
 - "inflation": {"amount": number, "rate": decimal, "years": int}   placeholders: {real_value} {lost_pct}
-- "fred_chart": {"series": one of %FRED%}
+- "fred_chart": {"series": one of these ids (with what each one measures): %FRED%}
      placeholders: {latest} {start} {latest_date} (e.g. "September 2026") {start_year}
 - "sec_chart": one company over its last 5 fiscal years, from its SEC filings.
      {"ticker": "US ticker e.g. AAPL", "metric": one of %SEC%}
@@ -96,7 +96,7 @@ Rules:
 """ + SPOKEN_RULES + """
 Return ONLY a JSON object with keys:
 topic, title, description (2 short sentences), tags (5-10 short strings), scenes (list).
-""" + SCENE_SPEC.replace("%FRED%", json.dumps(list(data_sources.FRED_SERIES))).replace(
+""" + SCENE_SPEC.replace("%FRED%", json.dumps({k: v["about"] for k, v in data_sources.FRED_SERIES.items()})).replace(
     "%SEC%", json.dumps(data_sources.ALL_SEC_METRICS)).replace("%TONES%", json.dumps(config.TONES))
 
 DISCLAIMER = "Educational content, not financial advice."
@@ -249,12 +249,78 @@ def _typed_numbers(text: str) -> list:
     return out
 
 
+_ONES = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+                                    "fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+_TENS = {w: 10 * i for i, w in enumerate("_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()) if i > 1}
+_SCALES = {"hundred": 100, "thousand": 1e3, "million": 1e6, "billion": 1e9, "trillion": 1e12}
+_NUMBER_WORD = "|".join(list(_ONES) + list(_TENS) + list(_SCALES) + ["point"])
+_SPELLED = re.compile(rf"\b(?:{_NUMBER_WORD})(?:(?:[\s\-\u2010-\u2014]+|\s+and\s+)(?:{_NUMBER_WORD}))*\b", re.I)
+_UNIT_AFTER = re.compile(r"^\s*(percent|per\s+cent|%|dollars?|cents?|bucks)\b", re.I)
+
+
+def _words_to_number(phrase: str) -> float | None:
+    total, current, decimals = 0.0, 0.0, None
+    for w in re.split(r"[\s\-\u2010-\u2014]+", phrase.lower()):
+        if w in ("", "and"):
+            continue
+        if w == "point":
+            decimals = ""
+        elif decimals is not None:
+            if w not in _ONES or _ONES[w] > 9:
+                return None
+            decimals += str(_ONES[w])
+        elif w in _ONES:
+            current += _ONES[w]
+        elif w in _TENS:
+            current += _TENS[w]
+        elif w == "hundred":
+            current = (current or 1) * 100
+        elif w in _SCALES:
+            total += (current or 1) * _SCALES[w]
+            current = 0.0
+    value = total + current
+    if decimals:
+        value += float("0." + decimals)
+    return value
+
+
+def _spelled_numbers(text: str) -> list:
+    """Numbers written out in words: ('five thousand five hundred thirty-seven dollars', 5537, True).
+    The flag says whether it carries a unit (percent, dollars, thousand/million/billion) or a decimal."""
+    t = PLACEHOLDER.sub(" ", str(text or ""))
+    out = []
+    for m in _SPELLED.finditer(t):
+        phrase = m.group(0)
+        if not any(w in _ONES or w in _TENS for w in re.split(r"[\s\-\u2010-\u2014]+", phrase.lower())):
+            continue   # a lone "billion" after digits ("383 billion") is part of a typed number, not its own
+        value = _words_to_number(phrase)
+        if value is None:
+            continue
+        unit = _UNIT_AFTER.match(t[m.end():])
+        has_unit = bool(unit) or bool(re.search(r"thousand|million|billion|trillion|point", phrase, re.I))
+        out.append(((phrase + (" " + unit.group(1) if unit else "")).strip(), value, has_unit))
+    return out
+
+
+def _result_numbers(scenes: list) -> list:
+    """The computed and real-data values in this video (known once the data is in), e.g. '$5,537' -> 5537."""
+    vals = []
+    for s in scenes:
+        for v in (s.get("values") or {}).values():
+            for raw, x in _typed_numbers(str(v)):
+                vals.append(x)
+    return vals
+
+
 def _unjustified(text: str, allowed: list) -> list:
     """Typed numbers that no calculator input explains. Plain whole numbers up to 100 with no $, %, decimals or
     'billion' are let through: they're ages, durations and counts ('start at 25', '30 years'), not facts."""
-    return [raw for raw, v in _typed_numbers(text)
-            if not re.fullmatch(r"\d{1,3}", raw) or v > 100
-            if not any(abs(v - a) <= max(abs(v) * 0.005, 1e-9) for a in allowed)]
+    def ok(v):
+        return any(abs(v - a) <= max(abs(v) * 0.005, 1e-9) for a in allowed)
+
+    digits = [raw for raw, v in _typed_numbers(text) if (not re.fullmatch(r"\d{1,3}", raw) or v > 100) and not ok(v)]
+    words = [raw for raw, v, has_unit in _spelled_numbers(text) if (has_unit or v > 100) and not ok(v)]
+    return digits + words
 
 
 def _typed_number_problems(plan: dict, scenes: list) -> list[str]:
@@ -667,7 +733,9 @@ def _chart_summary(s: dict) -> dict | None:
         fmt = (lambda v: f"{v:.1f}%") if d["unit"] == "%" else (lambda v: f"{v:,.0f}")
         vals, dates = d["values"], d["dates"]
         hi, lo = max(range(len(vals)), key=vals.__getitem__), min(range(len(vals)), key=vals.__getitem__)
-        return {"chart": d["label"], "first": f"{dates[0][:7]}: {fmt(vals[0])}", "latest": f"{dates[-1][:7]}: {fmt(vals[-1])}",
+        meta = data_sources.FRED_SERIES.get(s.get("series", "").upper(), {})
+        return {"chart": d["label"], "measures": meta.get("about", ""), "published_by": d["source"],
+                "first": f"{dates[0][:7]}: {fmt(vals[0])}", "latest": f"{dates[-1][:7]}: {fmt(vals[-1])}",
                 "highest": f"{dates[hi][:7]}: {fmt(vals[hi])}", "lowest": f"{dates[lo][:7]}: {fmt(vals[lo])}"}
     fmt = (lambda v: f"{v:.1f}%") if d.get("unit") == "%" else finance.money_short
     if d["kind"] == "bars":
@@ -739,7 +807,8 @@ def review(scenes: list, global_vals: dict, plan: dict) -> dict:
     """Fact-checks the draft against the real numbers and rewrites it. Raises PlanError if the story can't be saved."""
     payload = {"video_title": plan.get("title"), "topic": plan.get("topic"),
                "scenes": [_scene_brief(i, s, global_vals) for i, s in enumerate(scenes, 1)]}
-    user, allowed, verdict, problems = json.dumps(payload, ensure_ascii=False, indent=1), _allowed_numbers(scenes), "", []
+    user, verdict, problems = json.dumps(payload, ensure_ascii=False, indent=1), "", []
+    allowed = _allowed_numbers(scenes) + _result_numbers(scenes)
     for attempt in range(2):
         try:
             out = llm.chat_json(REVIEW_SYSTEM, user, temperature=0.4, effort="medium")
@@ -840,9 +909,22 @@ def _outro(scene: dict) -> dict:
             "narration": f"{wrap} {config.OUTRO_CTA}".strip(), "tone": scene.get("tone") or "warm"}
 
 
+def _visual_key(s: dict):
+    """Identifies what a calculator/chart scene draws, so a repeat of the same one can be spotted."""
+    if s.get("type") not in DEMO_TYPES:
+        return None
+    inputs = {k: s.get(k) for k in ("params", "series", "ticker", "company", "tickers", "companies", "metric")}
+    if s.get("type") == "compare_growth":
+        inputs["items"] = [[it[k] for k in ("principal", "rate", "years", "monthly")] for it in s["result"]["items"]]
+    return s["type"], json.dumps(inputs, sort_keys=True, default=str)
+
+
 def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> dict:
     raw_scenes = plan.get("scenes") if isinstance(plan.get("scenes"), list) else []
     scenes = [enrich_scene(dict(s)) for s in raw_scenes if isinstance(s, dict)]
+    for prev, s in zip(scenes, scenes[1:]):   # narration split over two scenes of the same chart: don't replay it
+        if _visual_key(s) is not None and _visual_key(s) == _visual_key(prev):
+            s["continues"] = True
     if not scenes or scenes[-1].get("type") != "outro":
         scenes.append({"type": "outro", "narration": ""})
     # every computed value, so the hook or title can reference a later scene's result
@@ -853,7 +935,7 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
     if polish_script:
         plan["review"] = review(scenes, global_vals, plan)
 
-    allowed = _allowed_numbers(scenes)
+    allowed = _allowed_numbers(scenes) + _result_numbers(scenes)
     said_years = set()
     for s in scenes:
         local = s.get("values", {})

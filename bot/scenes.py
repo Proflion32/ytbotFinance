@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from manim import (BOLD, DOWN, LEFT, RIGHT, UP, Axes, Create, DashedVMobject, Dot, FadeIn,
-                   GrowFromEdge, LaggedStart, Line, MathTex, Rectangle, Scene, Text, ValueTracker, VGroup,
+                   GrowFromEdge, Group, LaggedStart, Line, MathTex, Rectangle, Scene, Text, ValueTracker, VGroup,
                    Write, always_redraw, linear, smooth, tempconfig)
 
 from . import config, finance
@@ -40,6 +40,14 @@ def fit(m, w=FW):
     return m
 
 
+TEXT_TYPES = {"hook", "point", "outro"}
+MIN_VISUAL_S = 2.6   # the longest chart/calculator animation is ~2.2 s; a shorter scene would cut its ending off
+
+
+def min_duration(spec: dict) -> float:
+    return 0.0 if spec.get("type") in TEXT_TYPES or spec.get("continues") else MIN_VISUAL_S
+
+
 def short_money(v):
     return finance.money(v)
 
@@ -56,10 +64,22 @@ class SpecScene(Scene):
             self.add(fit(txt(s["title"].upper(), 18, C.MUTED, bold=True)).move_to(UP * 3.45))
         getattr(self, f"b_{s['type']}")(s, self.dur)
         left = self.dur - self.renderer.time
+        self._holding = True
         if left > 1.0:   # long narration: a slow push-in keeps the frame alive instead of freezing
-            self.play(VGroup(*self.mobjects).animate.scale(1.04), run_time=left, rate_func=linear)
+            # freeze live counters/curves at their final values first, and leave ValueTrackers out of the group
+            shown = [m for m in self.mobjects if not isinstance(m, ValueTracker)]
+            for m in shown:
+                m.clear_updaters()
+            self.play(Group(*shown).animate.scale(1.04), run_time=left, rate_func=linear)
         elif left > 1 / C.FPS:
             self.wait(left)
+
+    def play(self, *args, **kwargs):
+        # a scene that continues the previous one (same calculator, same inputs) starts at its finished state
+        # instead of replaying the same animation; the push-in above then carries it
+        if self.spec.get("continues") and not getattr(self, "_holding", False):
+            kwargs["run_time"] = 1 / C.FPS
+        super().play(*args, **kwargs)
 
     def rt(self, frac, lo=0.3, hi=4.0):
         return float(np.clip(self.dur * frac, lo, hi))
@@ -363,7 +383,8 @@ def render(spec: dict, dur: float, out_dir: Path, idx: int) -> Path:
             sc = SpecScene(spec, dur)
             sc.render()
         except Exception as e:
-            print(f"[scenes] scene {idx} ({spec.get('type')}) failed: {e}; using text fallback")
+            print(f"[scenes] WARNING scene {idx} ({spec.get('type')}) failed to draw: {e}; using a text card")
+            spec["render_error"] = f"{type(e).__name__}: {e}"[:300]   # saved to plan.json so it can't go unnoticed
             fb = {"type": "point", "title": spec.get("title", ""),
                   "text": spec.get("title") or " ".join(spec.get("narration", "").split()[:8])}
             sc = SpecScene(fb, dur)

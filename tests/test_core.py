@@ -783,3 +783,52 @@ def test_kokoro_words_survive_the_whole_caption_path(tmp_path):
     assemble.write_captions(shifted, captions)
     text = captions.read_text()
     assert "$1,000." in text and "0:00:10.60" in text
+
+
+def test_edge_silence_is_trimmed_and_timings_follow(tmp_path):
+    """Regression for run #9: Kokoro's ~0.4 s of silence at each end gave ~1.3 s of dead air between scenes."""
+    import wave
+    import numpy as np
+    from bot import tts
+    rate = 44100
+    speech = (np.sin(np.linspace(0, 800 * np.pi, rate)) * 12000).astype("<i2")      # 1 s of 'speech'
+    silence = np.zeros(int(0.5 * rate), dtype="<i2")
+    mono = np.concatenate([silence, speech, silence])
+    path = tmp_path / "v.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(2), w.setsampwidth(2), w.setframerate(rate)
+        w.writeframes(np.repeat(mono[:, None], 2, axis=1).tobytes())
+    length, words = tts._trim_edges(path, [{"word": "hi", "start": 0.6, "end": 1.0},
+                                           {"word": "$", "start": None, "end": None}])
+    assert abs(length - (1.0 + tts.LEAD_KEEP_S + tts.TAIL_KEEP_S)) < 0.01
+    assert abs(words[0]["start"] - (0.6 - 0.5 + tts.LEAD_KEEP_S)) < 0.01 and words[1]["start"] is None
+    assert abs(tts.duration(path) - length) < 0.01
+
+
+# ---------------- run #9 regressions ----------------
+def test_numbers_written_in_words_are_checked_too():
+    allowed = planner._allowed_numbers([{"type": "inflation", "amount": 10000, "rate": 0.03, "years": 20}])
+    text = "Start with ten thousand dollars at three percent for twenty years. Rates are near seven percent."
+    assert planner._unjustified(text, allowed) == ["seven percent"]
+    from_memory = "Apple made ninety-four billion dollars."
+    assert planner._unjustified(from_memory, allowed) == ["ninety-four billion dollars"]
+
+
+def test_spelled_out_results_must_match_the_real_values(monkeypatch):
+    base = [{"type": "hook", "text": "h", "narration": "Hi."},
+            {"type": "inflation", "amount": 10000, "rate": 0.03, "years": 20, "narration": "Let's see."}]
+    right = "Your money buys only five thousand five hundred thirty-seven dollars of today's goods."
+    wrong = "Your money buys only six thousand two hundred dollars of today's goods."
+    p = _fin(_plan(base + [{"type": "point", "text": "p", "narration": right}]))
+    assert "five thousand five hundred thirty-seven dollars" in p["scenes"][2]["narration"]
+    p = _fin(_plan(base + [{"type": "point", "text": "p", "narration": wrong + " Inflation adds up."}]))
+    assert "six thousand" not in p["scenes"][2]["narration"]
+
+
+def test_same_calculator_twice_in_a_row_continues_instead_of_replaying():
+    calc = {"type": "inflation", "amount": 10000, "rate": 0.03, "years": 20}
+    p = _fin(_plan([{"type": "hook", "text": "h", "narration": "Hi."},
+                    {**calc, "narration": "Let's assume ten thousand dollars."},
+                    {**calc, "narration": "It ends up worth {real_value}."},
+                    {**calc, "rate": 0.05, "narration": "At five percent it's {real_value}."}]))
+    assert [s.get("continues", False) for s in p["scenes"][:4]] == [False, False, True, False]
