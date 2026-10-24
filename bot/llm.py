@@ -69,11 +69,12 @@ def _body(model: str, system: str, user: str, temperature: float, effort: str) -
     return body
 
 
-def chat_json(system: str, user: str, temperature: float = 0.8, attempts: int = 5) -> dict:
+def chat_json(system: str, user: str, temperature: float = 0.8, attempts: int = 5,
+              effort: str = "medium") -> dict:
     if not config.GROQ_API_KEY:
         raise RuntimeError("GROQ_API_KEY is not set")
     chain = _model_chain()
-    effort, last_err, k = "medium", None, 0
+    last_err, k = None, 0
     for attempt in range(attempts):
         model = chain[min(k, len(chain) - 1)]
         try:

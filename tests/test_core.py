@@ -399,3 +399,27 @@ def test_polish_rejects_bad_rewrite(monkeypatch, bad):
     monkeypatch.setattr(llm, "chat_json", lambda *a, **k: {"narration": bad})
     planner.polish(scenes, {"final": "$1,819"})
     assert [s["narration"] for s in scenes] == before
+
+
+def test_placeholders_with_underscores_are_not_flagged():
+    scenes = [{"type": "compare_growth", "narration": "You'd finish with {final_1} versus {final_2}, or {multiple_1}."},
+              {"type": "real_return", "narration": "That only buys what {real_final} buys today."}]
+    assert planner._narration_problems(scenes) == []
+    assert planner._narration_problems([{"type": "point", "narration": "r_nom is the rate."}])  # real underscore
+
+
+def test_bad_retry_never_replaces_a_better_draft(monkeypatch):
+    """Regression for run #2: attempt 3 came back with no narration and was used anyway."""
+    cat = json.load(open(config.CATALOG_FILE))
+    good = [{"type": "hook", "text": "h", "narration": "word " * 20}] + \
+           [{"type": "point", "text": "p", "narration": "word " * 20} for _ in range(4)] + \
+           [{"type": "outro", "text": "Follow", "narration": "Follow " + "word " * 9}]
+    almost = {"topic": "A", "title": "x", "scenes": [dict(s) for s in good]}
+    almost["scenes"][2]["narration"] = "This one has *stars* in it " + "word " * 14
+    empty = {"topic": "A", "title": "x", "scenes": [{"type": s["type"], "text": "t"} for s in good]}
+    replies = iter([almost, almost, empty])
+    prompts = []
+    monkeypatch.setattr(llm, "chat_json", lambda system, user, temperature=0.8, **k: prompts.append(user) or next(replies))
+    plan = planner.make_plan(cat, [], {})
+    assert plan["scenes"][0]["narration"].startswith("word")          # kept the draft with narration
+    assert '"narration"' in prompts[2]                                 # retries see the best draft, not a blank slate

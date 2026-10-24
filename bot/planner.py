@@ -147,13 +147,14 @@ def _narration_problems(scenes: list) -> list[str]:
     out = []
     for i, s in enumerate(scenes, 1):
         n = str(s.get("narration", ""))
-        if re.search(r"[*_#`]", n):
+        bare = PLACEHOLDER.sub("", n)   # {final_1} is a placeholder, not an underscore the voice will read
+        if re.search(r"[*_#`]", bare):
             out.append(f"scene {i}: narration contains * _ # or ` symbols, which the voice reads aloud; use plain words")
         if re.search(r":\s*$", n.strip()) or re.search(r":\s*(?=[A-Z]|$)", n):
             out.append(f"scene {i}: narration has a sentence ending in a colon; finish the sentence instead")
         if re.search(TIMES_PLACEHOLDERS + r"\s+times\b", n, flags=re.I):
             out.append(f"scene {i}: {{multiple}}/{{ratio}} already say 'times'; don't add another 'times' after them")
-        if re.search(r"[≠≈→×÷=<>^]", n):
+        if re.search(r"[≠≈→×÷=<>^]", bare):
             out.append(f"scene {i}: say maths symbols in words in the narration")
         if s.get("type") == "equation" and len(PLACEHOLDER.sub("x", n).split()) < 14:
             out.append(f"scene {i}: an equation scene must read the formula out loud in words and say what it means")
@@ -176,17 +177,32 @@ def make_plan(catalog: dict, history: list, insights: dict) -> dict:
         + ("\n".join(f"- {t}" for t in recent[-40:]) or "- (none yet)")
         + "\n\nPick a fresh, specific topic in this category and write the full plan."
     )
-    plan = {}
+    base_user = user
+    best, best_rank = None, None
     for attempt in range(3):
-        plan = llm.chat_json(SYSTEM, user, temperature=0.9)
+        try:
+            plan = llm.chat_json(SYSTEM, user, temperature=0.9)
+        except Exception as e:
+            if best is None:
+                raise
+            print(f"[plan] attempt {attempt + 1} failed ({e}); using the best earlier draft")
+            break
         issues = _problems(plan)
         topic = str(plan.get("topic", ""))
         if any(difflib.SequenceMatcher(None, topic.lower(), t.lower()).ratio() > 0.8 for t in recent):
             issues.append(f"'{topic}' is too close to a past topic; choose something clearly different")
+        # structural problems are serious; wording problems get fixed later by polish() and speakable()
+        hard = [i for i in issues if not i.startswith("scene ")]
+        rank = (len(hard), len(issues))
+        if best is None or rank < best_rank:
+            best, best_rank = plan, rank
         if not issues:
             break
         print(f"[plan] attempt {attempt + 1} needs fixes: {issues}")
-        user += "\n\nYour previous plan had problems. Fix them and return the full plan again:\n- " + "\n- ".join(issues)
+        # always ask for fixes to the best draft so far, so a bad retry can't wipe out a good one
+        user = base_user + "\n\nHere is your previous plan:\n" + json.dumps(best, ensure_ascii=False) + \
+            "\n\nIt has these problems. Fix them and return the FULL corrected plan:\n- " + "\n- ".join(issues)
+    plan = best
     plan["category"] = brief["category"]
     plan["hook_style"] = brief["hook_style"]
     plan["selection_mode"] = brief["mode"]
@@ -442,7 +458,8 @@ def polish(scenes: list, global_vals: dict) -> None:
     """One extra LLM pass that rewrites narration for natural speech. Keeps the original if anything looks off."""
     briefs = [_scene_brief(i, s, global_vals) for i, s in enumerate(scenes, 1)]
     try:
-        out = llm.chat_json(POLISH_SYSTEM, json.dumps(briefs, ensure_ascii=False, indent=1), temperature=0.6)
+        out = llm.chat_json(POLISH_SYSTEM, json.dumps(briefs, ensure_ascii=False, indent=1), temperature=0.6,
+                            effort="low")
         new = out.get("narration")
         if not isinstance(new, list) or len(new) != len(scenes) or not all(isinstance(x, str) and x.strip()
                                                                            for x in new):
