@@ -584,10 +584,10 @@ def _say_money(t: str) -> str:
     def plain(m):
         return f"{'minus ' if m.group(1) else ''}{m.group(2)} dollar{'' if m.group(2) == '1' else 's'}"
 
-    t = re.sub(r"(-)?\$\s?(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion|trillion)\b", big, t, flags=re.I)
-    t = re.sub(r"(-)?\$(\d[\d,]*(?:\.\d+)?)\s?(bn|[kmbt])\b", big, t, flags=re.I)
-    t = re.sub(r"(-)?\$(\d[\d,]*)\.(\d\d)\b", cents, t)
-    t = re.sub(r"(-)?\$(\d[\d,]*(?:\.\d+)?)", plain, t)
+    t = re.sub(r"(-)?\$\s?((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(thousand|million|billion|trillion)\b", big, t, flags=re.I)
+    t = re.sub(r"(-)?\$((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s?(bn|[kmbt])\b", big, t, flags=re.I)
+    t = re.sub(r"(-)?\$((?:\d{1,3}(?:,\d{3})+|\d+))\.(\d\d)\b", cents, t)
+    t = re.sub(r"(-)?\$((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)", plain, t)
     return re.sub(r"(\d)\s?%", r"\1 percent", t)
 
 
@@ -619,7 +619,8 @@ shows, and the draft narration: with {placeholders}, and as "as_heard" with the 
    actually shows, the takeaway must follow from the numbers, and nothing may contradict anything else.
 2. Rewrite the narration so it is true, clear to a beginner, flows naturally from scene to scene, and sounds like a
    warm human host. Keep the scene order and roughly the same length (95-130 words in total). If the hook or
-   point on-screen text, or the video title, is false or doesn't match the story, rewrite it too.
+   point on-screen text, or the video title, is false or doesn't match the story, rewrite it too (on-screen text
+   at most 9 words).
 3. Give a verdict: "ok" if nothing was false or illogical (you only polished the wording), "fixed" if something was
    wrong and your rewrite fixes it, or "broken" if the video is built on a premise the real numbers contradict and
    rewording can't save it.
@@ -689,7 +690,7 @@ def _review_errors(out: dict, scenes: list, global_vals: dict, allowed: list) ->
             errors.append(f"scene {i} types {bad} itself; use placeholders")
     words = sum(len(PLACEHOLDER.sub("x", n).split()) for n in new)
     draft = sum(len(PLACEHOLDER.sub("x", s["narration"]).split()) for s in scenes)
-    if not min(80, int(draft * 0.7)) <= words <= max(155, int(draft * 1.4)):
+    if not min(80, int(draft * 0.7)) <= words <= 140:
         errors.append(f"the script is {words} words; keep it between 95 and 130")
     # markdown, colons, "times times" and missing years are fixed automatically later; reading formulas isn't
     errors += [p for p in _narration_problems([{**s, "narration": n} for s, n in zip(scenes, new)])

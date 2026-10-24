@@ -717,3 +717,10 @@ def test_wording_issues_alone_dont_trigger_redrafts(monkeypatch):
     calls = _fake_review(monkeypatch, draft, draft, draft)
     planner.make_plan(cat, [], {})
     assert len(calls) == 1
+
+
+def test_money_before_a_comma_and_voice_chunks():
+    assert planner.speakable("It's $10,000, then $5,537, so") == "It's 10,000 dollars, then 5,537 dollars, so."
+    from bot import tts
+    chunks = tts._chunks("One. Two three. Four five six.", 190)
+    assert chunks == ["One. Two three. Four five six."]          # one request, natural flow

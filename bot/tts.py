@@ -44,7 +44,19 @@ def _estimate_words(text: str, total: float) -> list[dict]:
 
 # ---------------- Orpheus on Groq ----------------
 def _chunks(text: str, limit: int = MAX_CHARS) -> list[str]:
-    """Sentences, split further at commas/spaces so each piece fits `limit` characters."""
+    """As few pieces as possible (whole sentences joined up to `limit` characters, long ones split at commas), so
+    the voice keeps its natural flow instead of restarting every sentence."""
+    pieces = _split(text, limit)
+    out = []
+    for p in pieces:
+        if out and len(out[-1]) + 1 + len(p) <= limit:
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    return out
+
+
+def _split(text: str, limit: int) -> list[str]:
     out = []
     for sent in re.split(r"(?<=[.!?])\s+", text.strip()):
         while len(sent) > limit:
@@ -94,7 +106,7 @@ def _orpheus(text: str, tone: str, out: Path) -> None:
         p = out.with_name(f"{out.stem}_part{k:02d}.wav")
         trim = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,areverse,"
                 "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,areverse,"
-                "apad=pad_dur=0.16")
+                "apad=pad_dur=0.07")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af", trim,
                         "-ar", "44100", "-ac", "2", str(p)], check=True)
         parts.append(p)

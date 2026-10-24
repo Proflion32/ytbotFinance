@@ -29,6 +29,8 @@ def rich(text, size=40, chars=14, color=C.FG):
     m = Text(wrapped, font=C.FONT, font_size=size, color=color, weight=BOLD, t2c=t2c, line_spacing=0.85)
     if m.width > FW:
         m.scale_to_fit_width(FW)
+    if m.height > 3.0:   # long hook text: shrink rather than spill into the captions
+        m.scale_to_fit_height(3.0)
     return m
 
 
@@ -200,7 +202,8 @@ class SpecScene(Scene):
             r[1].move_to([-1.9 + r[1].width / 2, y - 0.5, 0])
             r[2].next_to(r[1], DOWN, buff=0.14).align_to(r[1], LEFT)
             y -= 1.75
-        real = txt(f"Real return: {finance.pct(res['real_rate'], 2)} a year", 26, C.ACCENT, bold=True)
+        real = txt(f"Real return: {finance.pct(res['real_rate'], 2)} a year", 26,
+                   C.ACCENT if res["real_rate"] >= 0 else C.RED, bold=True)
         fit(real).move_to(DOWN * 1.55)
         note = fit(txt(f"not {finance.pct(p['nominal_rate'], 2)}", 20, C.MUTED)).next_to(real, DOWN, buff=0.12)
         self.play(FadeIn(head), *[FadeIn(r[0]) for r in rows], run_time=0.4)
