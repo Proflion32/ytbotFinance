@@ -83,6 +83,9 @@ Rules:
 - A placeholder only exists if a scene that calculates it is in THIS video. If you want to say a number, include the
   calculator or chart scene that produces it; otherwise make the point without a number.
 - Include at least one calculator or real-data chart scene: show the idea with numbers, don't only talk about it.
+- Each scene is one picture, so keep its narration to 1-3 short sentences. Spread a longer explanation over
+  several scenes (e.g. a point scene to set up, then the calculator scene for the reveal).
+- Don't exaggerate: "eats into" is not "wipes out". Words must match the size of the numbers.
 - There's no target length. Make the video as long as the idea needs to be genuinely clear and useful, and no
   longer: every scene and sentence must earn its place. Never pad, never repeat a point or a number, and don't
   cut a step the viewer needs to follow the reasoning.
@@ -101,6 +104,7 @@ DISCLAIMER = "Educational content, not financial advice."
 # (YouTube Shorts can be up to 3 minutes; ~230 spoken words is about 95 seconds).
 MIN_WORDS, MAX_WORDS = 50, 230
 MAX_SCENES = 10
+MAX_SCENE_WORDS = 45   # ~18 seconds; longer and the picture sits still while the voice keeps going
 PLACEHOLDER = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}")
 
 
@@ -289,6 +293,11 @@ def _problems(plan: dict) -> list[str]:
     for k in ("title", "topic"):
         if not isinstance(plan.get(k), str) or not plan.get(k).strip():
             out.append(f"'{k}' must be a non-empty string")
+    for i, s in enumerate(dicts, 1):
+        n_words = len(PLACEHOLDER.sub("x", str(s.get("narration", ""))).split())
+        if n_words > MAX_SCENE_WORDS:
+            out.append(f"scene {i} has {n_words} words of narration over one picture; keep each scene to 1-3 short "
+                       f"sentences (under {MAX_SCENE_WORDS} words) and split a long explanation across scenes")
     if dicts and not any(s.get("type") in DEMO_TYPES for s in dicts):
         out.append("include at least one calculator or real-data chart scene that shows the idea with numbers")
     out += _placeholder_problems(plan, dicts)
@@ -705,6 +714,9 @@ def _review_errors(out: dict, scenes: list, global_vals: dict, allowed: list) ->
     words = sum(len(PLACEHOLDER.sub("x", n).split()) for n in new)
     if not MIN_WORDS <= words <= MAX_WORDS:
         errors.append(f"the script is {words} words; keep it between {MIN_WORDS} and {MAX_WORDS}")
+    for i, n in enumerate(new, 1):
+        if len(PLACEHOLDER.sub("x", n).split()) > MAX_SCENE_WORDS:
+            errors.append(f"scene {i} narration is over {MAX_SCENE_WORDS} words; tighten it (the picture can't change)")
     # markdown, colons, "times times" and missing years are fixed automatically later; reading formulas isn't
     errors += [p for p in _narration_problems([{**s, "narration": n} for s, n in zip(scenes, new)])
                if "read the formula" in p]

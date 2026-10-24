@@ -95,7 +95,7 @@ def test_problems_flags_bad_structure():
     for n_words in (60, 120, 200):
         plan = {"title": "t", "topic": "t", "scenes": [{"type": "hook", "text": "h", "narration": "w " * (n_words - 20)},
                                                        {"type": "rule72", "rate": 0.07, "narration": "w " * 20}]}
-        assert not any("words" in i for i in planner._problems(plan))
+        assert not any("too thin" in i or "runs too long" in i for i in planner._problems(plan))
     too_long = {"title": "t", "topic": "t", "scenes": [{"type": "hook", "text": "h", "narration": "w " * 240},
                                                        {"type": "rule72", "rate": 0.07, "narration": "w"}]}
     assert any("runs too long" in i for i in planner._problems(too_long))
@@ -761,3 +761,11 @@ def test_year_is_said_per_company(monkeypatch):
     n = [s["narration"] for s in p["scenes"]]
     assert n[2].endswith("That's for fiscal 2025.")      # different company: its year is said
     assert "That's for" not in n[3]                       # same company again: not repeated
+
+
+def test_one_scene_cannot_carry_a_long_monologue():
+    plan = {"title": "t", "topic": "t", "scenes": [
+        {"type": "hook", "text": "h", "narration": "w " * 20},
+        {"type": "real_return", "principal": 10000, "nominal_rate": 0.07, "inflation": 0.03, "years": 20,
+         "narration": "w " * 60}]}
+    assert any("scene 2 has 60 words" in i for i in planner._problems(plan))

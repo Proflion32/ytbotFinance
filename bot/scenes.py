@@ -56,7 +56,9 @@ class SpecScene(Scene):
             self.add(fit(txt(s["title"].upper(), 18, C.MUTED, bold=True)).move_to(UP * 3.45))
         getattr(self, f"b_{s['type']}")(s, self.dur)
         left = self.dur - self.renderer.time
-        if left > 1 / C.FPS:
+        if left > 1.0:   # long narration: a slow push-in keeps the frame alive instead of freezing
+            self.play(VGroup(*self.mobjects).animate.scale(1.04), run_time=left, rate_func=linear)
+        elif left > 1 / C.FPS:
             self.wait(left)
 
     def rt(self, frac, lo=0.3, hi=4.0):
@@ -204,7 +206,7 @@ class SpecScene(Scene):
             y -= 1.75
         real = txt(f"Real return: {finance.pct(res['real_rate'], 2)} a year", 26,
                    C.ACCENT if res["real_rate"] >= 0 else C.RED, bold=True)
-        fit(real).move_to(DOWN * 1.55)
+        fit(real).move_to(DOWN * 1.2)
         note = fit(txt(f"not {finance.pct(p['nominal_rate'], 2)}", 20, C.MUTED)).next_to(real, DOWN, buff=0.12)
         self.play(FadeIn(head), *[FadeIn(r[0]) for r in rows], run_time=0.4)
         self.play(GrowFromEdge(rows[0][1], LEFT), FadeIn(rows[0][2]), run_time=self.rt(0.2, 0.5, 1.5))
