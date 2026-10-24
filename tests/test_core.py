@@ -769,3 +769,17 @@ def test_one_scene_cannot_carry_a_long_monologue():
         {"type": "real_return", "principal": 10000, "nominal_rate": 0.07, "inflation": 0.03, "years": 20,
          "narration": "w " * 60}]}
     assert any("scene 2 has 60 words" in i for i in planner._problems(plan))
+
+
+def test_kokoro_words_survive_the_whole_caption_path(tmp_path):
+    """Regression for run #8: untimed Kokoro tokens crashed main.py when shifted to their place in the video."""
+    import main
+    from bot import assemble
+    kokoro_words = [{"word": "Invest", "start": 0.1, "end": 0.5}, {"word": "$", "start": None, "end": None},
+                    {"word": "1,000", "start": 0.6, "end": 1.0}, {"word": ".", "start": None, "end": None}]
+    shifted = main.shift_words(kokoro_words, 10.0)
+    assert shifted[0] == {"word": "Invest", "start": 10.1, "end": 10.5} and shifted[1]["start"] is None
+    captions = tmp_path / "c.ass"
+    assemble.write_captions(shifted, captions)
+    text = captions.read_text()
+    assert "$1,000." in text and "0:00:10.60" in text

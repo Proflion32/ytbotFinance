@@ -22,6 +22,13 @@ def load_json(path, default):
         return default
 
 
+def shift_words(words, offset):
+    """Moves one scene's word timings to its place in the whole video. Kokoro returns punctuation like '$'
+    without timings (None); those stay None and get attached to a neighbouring word by the caption code."""
+    return [{**w, "start": None if w.get("start") is None else w["start"] + offset,
+             "end": None if w.get("end") is None else w["end"] + offset} for w in words]
+
+
 def voice_all(scene_list, out):
     """Voices every scene. If the main voice fails part-way, redo all scenes with the fallback
     so a video never switches voices half-way through."""
@@ -93,8 +100,7 @@ def main():
     for i, (s, (voice, length, words)) in enumerate(zip(plan["scenes"], voiced)):
         dur = math.ceil((length + config.SCENE_PAD_S) * config.FPS) / config.FPS
         s["duration"] = dur
-        for w in words:
-            all_words.append({**w, "start": w["start"] + t0, "end": w["end"] + t0})
+        all_words += shift_words(words, t0)
         raw_clip = scenes.render(s, dur, out, i)
         clip = out / f"clip_{i:02d}.mp4"
         assemble.normalize_clip(raw_clip, dur, clip)
