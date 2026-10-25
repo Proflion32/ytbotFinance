@@ -1,1 +1,25 @@
-[]
+[
+  {
+    "date": "2026-10-25",
+    "video_id": "n4Tapw1L60M",
+    "title": "How Much Interest a $300k Mortgage Really Costs #Shorts",
+    "topic": "mortgages",
+    "category": "debt_and_loans",
+    "hook_style": "surprising_number",
+    "primary_format": "loan",
+    "scene_types": [
+      "hook",
+      "point",
+      "loan",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 71.4,
+    "length_bucket": "over_60s",
+    "selection_mode": "category:explore, hook:explore",
+    "privacy": "private",
+    "voice": "orpheus"
+  }
+]
