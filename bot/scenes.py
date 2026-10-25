@@ -127,9 +127,9 @@ class SpecScene(Scene):
         ymax = max(res["final"], res["contributed"]) * 1.08
         ax = Axes(x_range=[0, Y, max(Y / 4, 1)], y_range=[0, ymax, ymax / 4], x_length=3.7, y_length=2.9,
                   tips=False, axis_config={"color": C.MUTED, "stroke_width": 2, "include_ticks": False}
-                  ).move_to(DOWN * 0.55)
+                  ).move_to(DOWN * 0.3)   # high enough that the captions below never touch the axis labels
         labels = VGroup(txt("0", 16, C.MUTED).next_to(ax.c2p(0, 0), DOWN, buff=0.12),
-                        txt(f"{Y} yrs", 16, C.MUTED).next_to(ax.c2p(Y, 0), DOWN, buff=0.12))
+                        txt(f"{Y} yrs", 16, C.MUTED).next_to(ax.c2p(Y, 0), DOWN, buff=0.12).align_to(ax, RIGHT))
         parts = ([f"{short_money(P)} start"] if P else []) + ([f"{short_money(M)}/mo"] if M else [])
         info = txt(" + ".join(parts) + f" at {finance.pct(r, 2)}", 18, C.MUTED)
         fit(info).next_to(ax, UP, buff=0.25)

@@ -54,8 +54,9 @@ def normalize_words(words: list[dict]) -> list[dict]:
     return out
 
 
-def write_captions(words: list[dict], path: Path, per_line: int = 3) -> None:
-    """Words grouped 2-3 per line; the word being spoken is highlighted."""
+def write_captions(words: list[dict], path: Path, per_line: int = 3, max_chars: int = 18) -> None:
+    """Words grouped 1-3 per line, short enough to always fit on one line (a wrapped caption grows upwards
+    into the chart); the word being spoken is highlighted."""
     header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {C.WIDTH}
@@ -72,6 +73,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     hl = _hex_to_ass(C.GOLD)
     groups, cur = [], []
     for w in normalize_words(words):
+        if cur and len(" ".join(x["word"] for x in cur + [w])) > max_chars:
+            groups.append(cur)
+            cur = []
         cur.append(w)
         if len(cur) == per_line or re.search(r"[.,!?;:]$", w["word"]):
             groups.append(cur)

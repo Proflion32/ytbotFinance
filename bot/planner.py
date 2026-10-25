@@ -61,7 +61,8 @@ SPOKEN_RULES = """How the narration must sound (it is read aloud by a text-to-sp
 - For an equation scene, READ THE FORMULA OUT LOUD in plain words, then say in one sentence what it means.
   Example: "Your real return is one plus the interest rate, divided by one plus inflation, minus one. In other
   words, inflation shrinks what your gains can buy." Never just say "here's the formula".
-- State every assumption out loud, e.g. "say inflation runs at 3 percent".
+- State every assumption out loud, e.g. "say inflation runs at 3 percent". A calculator's rate is an assumption,
+  not a fact: say "if it grows 7 percent a year", never that a stock or fund "returns" or "gives" that rate.
 - Each number must mean exactly what its placeholder says; don't reuse one placeholder to mean something else.
 """
 
@@ -90,6 +91,8 @@ Rules:
 - There's no target length. Make the video as long as the idea needs to be genuinely clear and useful, and no
   longer: every scene and sentence must earn its place. Never pad, never repeat a point or a number, and don't
   cut a step the viewer needs to follow the reasoning.
+- One idea per video: pick the single most useful point for this topic and explain it well. Don't tour several
+  related ideas; each of those can be its own video.
 - Scene 1 must be a "hook" that matches the requested hook style; the last scene must be "outro".
 - Every claim must be accurate and standard (as taught in a university finance course), and the scenes
   must actually demonstrate the claim the video makes.
@@ -709,7 +712,8 @@ def speakable(text: str) -> str:
     for sym, word in SYMBOL_WORDS.items():
         t = t.replace(sym, word)
     t = re.sub(r"\s=\s", " equals ", t)
-    t = t.replace("—", ", ").replace("–", " to ").replace("…", "...")
+    t = re.sub(r"(\d|dollars|percent)–(?=\d)", r"\1 to ", t)   # unspaced en dash is a range: "5–10" -> "5 to 10"
+    t = t.replace("—", ", ").replace("–", ", ").replace("…", "...")   # any other dash is a pause
     t = re.sub(r"[\[\]{}]", "", t)
     t = re.sub(r"\b(\d+(?:\.\d+)?) times( times)+\b", r"\1 times", t, flags=re.I)   # "1.3 times times"
     t = re.sub(r":\s*$", ".", t.strip())                 # never trail off on a colon

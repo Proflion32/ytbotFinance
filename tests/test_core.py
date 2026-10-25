@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import math
+import re
 import types
 
 import pytest
@@ -352,6 +353,9 @@ def test_speakable_cleans_what_the_voice_would_misread():
     assert s("Nominal ≠ real") == "Nominal isn't the same as real."
     assert s("A = B") == "A equals B."
     assert s("Profit — not revenue — matters") == "Profit, not revenue, matters."
+    # short #11: a spaced en dash is a pause, not "to" ("8,116 dollars to a gap of...")
+    assert s("the index at $8,116 – a gap of $27,833") == "the index at 8,116 dollars, a gap of 27,833 dollars."
+    assert s("for 5–10 years, or $5–$10") == "for 5 to 10 years, or 5 dollars to 10 dollars."
 
 
 def test_narration_problems_catch_the_first_video_mistakes():
@@ -784,6 +788,20 @@ def test_kokoro_words_survive_the_whole_caption_path(tmp_path):
     assemble.write_captions(shifted, captions)
     text = captions.read_text()
     assert "$1,000." in text and "0:00:10.60" in text
+
+
+def test_captions_always_fit_on_one_line(tmp_path):
+    """Short #11: 'YOUR CONTRIBUTIONS ALONE.' wrapped to two lines and the top line sat on the chart's axis."""
+    from bot import assemble
+    text = "That's a 3.4 times growth from your contributions alone, compared with diversification."
+    words = [{"word": w, "start": i * 0.4, "end": i * 0.4 + 0.35} for i, w in enumerate(text.split())]
+    path = tmp_path / "c.ass"
+    assemble.write_captions(words, path)
+    shown = {re.sub(r"\{[^}]*\}", "", line.split(",,0,0,0,,", 1)[1])
+             for line in path.read_text().splitlines() if line.startswith("Dialogue:")}
+    assert "YOUR CONTRIBUTIONS" in shown and "ALONE," in shown
+    assert all(len(c) <= 18 or " " not in c for c in shown)
+    assert " ".join(sorted(shown, key=lambda c: text.upper().index(c))) == text.upper()
 
 
 def test_edge_silence_is_trimmed_and_timings_follow(tmp_path):
