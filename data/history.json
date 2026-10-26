@@ -44,5 +44,28 @@
     "selection_mode": "category:explore, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-10-26",
+    "video_id": "eAcsnw3p30o",
+    "title": "How Ignoring Inflation Shrinks Your Savings #Shorts",
+    "topic": "inflation_and_rates",
+    "category": "inflation_and_rates",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "real_return",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 69.1,
+    "length_bucket": "over_60s",
+    "selection_mode": "category:explore, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
