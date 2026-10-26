@@ -106,7 +106,7 @@ How to teach (the default shape; adapt it when the lesson needs):
 3. The formula as an equation scene, read aloud, with what each symbol means.
 4. A worked example on a calculator or data scene: say the inputs, then reveal the result.
 5. What the result means: the intuition, why it comes out that way.
-6. One common mistake or exam trap.
+6. The exam trap given in the lesson (use that one; don't invent another) and why it's wrong.
 7. Outro: a one-sentence summary of the rule to remember.
 Be precise: a finance student should be able to answer an exam question on this after watching. Depth beats breadth.
 If the lesson is one part of a series, teach only that part, mention the part number in the title, and end the
@@ -134,6 +134,8 @@ Rules:
 - There's no target length. Make the video as long as the idea needs to be genuinely clear and useful, and no
   longer: every scene and sentence must earn its place. Never pad, never repeat a point or a number, and don't
   cut a step the viewer needs to follow the reasoning.
+- Formulas go only in equation scenes, where they're typeset. Never write a formula (with = or ^) on a hook or
+  point card, and don't state the formula on a card before its equation scene.
 - Teach only the lesson you're given. Don't tour related ideas; each of those is its own lesson. Use the scene
   types the lesson's "What to teach" names, and don't add a real-data scene the lesson doesn't call for.
 - Scene 1 must be a "hook" that matches the requested hook style; the last scene must be "outro".
@@ -468,6 +470,8 @@ def _problems(plan: dict) -> list[str]:
         if limit and shown > limit:
             out.append(f"scene {i} on-screen text has {shown} words; keep it to {limit - 2} or fewer: a short "
                        f"takeaway, not the narration")
+        if s.get("type") in ("hook", "point") and re.search(r"[=^]", str(s.get("text") or "")):
+            out.append(f"scene {i} puts a formula on a text card; formulas go only in an equation scene, typeset")
         if re.search(r"\btimes\s+" + TIMES_PLACEHOLDERS, str(s.get("narration", "")), flags=re.I):
             out.append(f"scene {i}: don't write 'times' before {{multiple}}/{{ratio}}; they already say 'times' "
                        f"(write e.g. 'it grows {{multiple}}'). For a simple-interest comparison use {{simple_final}}")
@@ -565,6 +569,7 @@ def make_plan(catalog: dict, history: list, insights: dict, feedback: str = "", 
     plan = best
     plan["category"] = brief["category"]
     plan["lesson"] = lesson["id"]
+    plan["lesson_teach"] = lesson["teach"]
     plan["hook_style"] = brief["hook_style"]
     plan["selection_mode"] = brief["mode"]
     plan["brief"] = brief
@@ -913,13 +918,17 @@ REVIEW_SYSTEM = """You are the script editor and fact-checker for a finance YouT
 was written BEFORE the real numbers were known. You now get every scene with what's on screen, the real numbers it
 shows, and the draft narration: with {placeholders}, and as "as_heard" with the real values filled in.
 
-1. Check the story against the REAL numbers. Every claim must match them: bigger or smaller, thin or huge, rose or
+1. Check the concepts, not just the numbers: every definition, rule and "common mistake" must be correct finance.
+   A stated mistake must really be a mistake: if it's mathematically the same as the correct method (multiplying by
+   (1 + r) n times IS raising it to the power n), it's wrong. Fix any such claim.
+2. Check the story against the REAL numbers. Every claim must match them: bigger or smaller, thin or huge, rose or
    fell, most or least, surprising or expected. The hook's question or myth must be answered by what the video
    actually shows, the takeaway must follow from the numbers, and nothing may contradict anything else.
-2. Rewrite the narration so it is true, technically correct and clear to a finance student, flows naturally from scene to scene, and sounds like a
-   warm human host. Keep the scene order. Cut filler, repetition and anything that doesn't help the viewer
+3. Rewrite the narration so it is true, technically correct and clear to a finance student, flows naturally from
+   scene to scene, and sounds like a warm human host. If a "lesson" is given, the video must teach it, including
+   its exam trap. Keep the scene order. Cut filler, repetition and anything that doesn't help the viewer
    understand, but keep every step the explanation needs: a tighter script beats a longer one.
-3. Give a verdict: "ok" if nothing was false or illogical (you only polished the wording), "fixed" if something was
+4. Give a verdict: "ok" if nothing was false or illogical (you only polished the wording), "fixed" if something was
    wrong and your rewrite fixes it, or "broken" if the video is built on a premise the real numbers contradict and
    rewording can't save it.
 
@@ -1000,7 +1009,7 @@ def _review_errors(out: dict, scenes: list, global_vals: dict, allowed: list) ->
 
 def review(scenes: list, global_vals: dict, plan: dict) -> dict:
     """Fact-checks the draft against the real numbers and rewrites it. Raises PlanError if the story can't be saved."""
-    payload = {"video_title": plan.get("title"), "topic": plan.get("topic"),
+    payload = {"video_title": plan.get("title"), "topic": plan.get("topic"), "lesson": plan.get("lesson_teach"),
                "scenes": [_scene_brief(i, s, global_vals) for i, s in enumerate(scenes, 1)]}
     user, verdict, problems = json.dumps(payload, ensure_ascii=False, indent=1), "", []
     allowed = _allowed_numbers(scenes) + _result_numbers(scenes)

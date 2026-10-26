@@ -1156,3 +1156,35 @@ def test_growth_compares_compounding_with_simple_interest():
     assert s["values"]["simple_final"] == "$2,800" and s["values"]["compound_extra"] == "$2,943"
     m = finance.growth(0, 0.12, 1, 100)                           # monthly: each deposit earns simple interest
     assert abs(m["simple_final"] - sum(100 * (1 + 0.12 * (1 - k / 12)) for k in range(1, 13))) < 1e-9
+
+
+# ---------------- short #19 regressions ----------------
+def test_every_lesson_comes_with_its_exam_trap_and_the_checker_sees_it(monkeypatch):
+    cat = json.load(open(config.CATALOG_FILE))
+    assert all("Exam trap:" in l["teach"] for l in cat["lessons"])
+    seen = {}
+
+    def chat(system, user, **k):
+        if system.startswith("You are the script editor and fact-checker"):
+            seen.update(json.loads(user))
+            return {"verdict": "ok", "problems": [], "narration": [x["draft_narration"] for x in seen["scenes"]]}
+        return {"topic": "FV", "title": "Future value", "scenes": [
+            {"type": "hook", "text": "What will *$5,000* become?", "narration": "word " * 20},
+            {"type": "growth", "principal": 5000, "rate": 0.06, "years": 25, "narration": "word " * 20},
+            {"type": "point", "text": "Don't use simple interest", "narration": "word " * 20},
+            {"type": "outro", "narration": "Compounding beats simple interest over long horizons."}]}
+
+    monkeypatch.setattr(llm, "chat_json", chat)
+    raw = planner.make_plan(cat, [], {}, brief={"category": "quant", "lesson": "tvm-fv", "hook_style": "question",
+                                                 "mode": "t"})
+    planner.finalize(raw, polish_script=True)
+    assert "Exam trap: using simple interest" in seen["lesson"]
+    assert "use that one; don't invent another" in planner.SYSTEM and "IS raising it to the power n" in planner.REVIEW_SYSTEM
+
+
+def test_formulas_on_text_cards_are_sent_back():
+    plan = {"title": "t", "topic": "t", "scenes": [
+        {"type": "hook", "text": "h", "narration": "w " * 20},
+        {"type": "point", "text": "*Future value* = PV x (1+r)^n", "narration": "w " * 20},
+        {"type": "growth", "principal": 1000, "rate": 0.06, "years": 25, "narration": "It grows to {final}."}]}
+    assert any("scene 2 puts a formula on a text card" in i for i in planner._problems(plan))
