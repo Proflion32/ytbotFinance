@@ -18,7 +18,8 @@ Scene types (use the scenes the idea needs, at most 10; every scene needs "type"
 - "equation": {"latex": "valid LaTeX math, no $ signs; write words and multi-letter names with \\text{}, e.g. r_{\\text{real}}, \\text{EPS}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
 - "growth": {"principal": number, "rate": decimal e.g. 0.07, "years": int 1-60, "monthly": number (0 if none)}
      (a lump sum compounds annually, matching FV = PV(1 + r)^n; with monthly contributions it compounds monthly)
-     placeholders: {final} {contributed} {earned} {multiple}
+     placeholders: {final} {contributed} {earned} {multiple} {simple_final} (what simple interest would give)
+                   {compound_extra} (how much more compounding gives than simple interest)
      (all calculator inputs are plain numbers you choose; they can't be placeholders)
 - "compare_growth": {"items": [{"label": "<= 3 words", "principal": n, "rate": d, "years": int, "monthly": n}, ...2-3 items]}
      placeholders: {final_1} {final_2} {final_3} {multiple_1} {multiple_2} {multiple_3} {earned_1} {earned_2} {earned_3}
@@ -249,7 +250,8 @@ def provided_placeholders(scenes: list) -> set:
     for s in scenes:
         t = s.get("type")
         if t == "growth":
-            out |= {"final", "contributed", "earned", "multiple", "principal", "monthly", "rate", "years"}
+            out |= {"final", "contributed", "earned", "multiple", "principal", "monthly", "rate", "years",
+                    "simple_final", "compound_extra"}
         elif t == "compare_growth":
             n = len(s["items"]) if isinstance(s.get("items"), list) else 0
             for i in range(1, n + 1):
@@ -459,6 +461,16 @@ def _problems(plan: dict) -> list[str]:
             out.append(f"'{k}' must be a non-empty string")
     for i, s in enumerate(dicts, 1):
         n_words = len(PLACEHOLDER.sub("x", str(s.get("narration", ""))).split())
+        if n_words == 0 and s.get("type") != "outro":
+            out.append(f"scene {i} ({s.get('type')}) has no narration; every scene needs its own narration")
+        shown = len(PLACEHOLDER.sub("x", str(s.get("text") or "").replace("*", "")).split())
+        limit = {"hook": 11, "point": 14}.get(s.get("type"))
+        if limit and shown > limit:
+            out.append(f"scene {i} on-screen text has {shown} words; keep it to {limit - 2} or fewer: a short "
+                       f"takeaway, not the narration")
+        if re.search(r"\btimes\s+" + TIMES_PLACEHOLDERS, str(s.get("narration", "")), flags=re.I):
+            out.append(f"scene {i}: don't write 'times' before {{multiple}}/{{ratio}}; they already say 'times' "
+                       f"(write e.g. 'it grows {{multiple}}'). For a simple-interest comparison use {{simple_final}}")
         if n_words > MAX_SCENE_WORDS:
             out.append(f"scene {i} has {n_words} words of narration over one picture; keep each scene to 1-3 short "
                        f"sentences (under {MAX_SCENE_WORDS} words) and split a long explanation across scenes")
@@ -808,7 +820,10 @@ def _prepare(s: dict) -> dict:
         s["legend"] = [[str(a), str(b)] for a, b in
                        (row for row in (s.get("legend") or []) if isinstance(row, list) and len(row) == 2)][:4]
     elif t in ("hook", "point", "outro"):
-        s["text"] = str(s.get("text") or s.get("title") or "")[:90]
+        text = str(s.get("text") or s.get("title") or "")
+        if len(text) > 90:   # last resort (long text is sent back to the AI first): never cut mid-word
+            text = text[:90].rsplit(" ", 1)[0].rstrip(",;:-") + "..."
+        s["text"] = text
     else:
         raise ValueError(f"unknown type {t}")
     return s

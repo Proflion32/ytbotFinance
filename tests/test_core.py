@@ -1112,3 +1112,47 @@ def test_a_lesson_with_new_calculators_goes_through_the_whole_script_pipeline(mo
     assert plan["title"].startswith("Bond pricing, part 1: why this bond costs $926.40")
     assert [s["tone"] for s in plan["scenes"]][4] == "professionally"                         # 'serious' mapped
     assert plan["review"]["verdict"] == "ok" and plan["lesson"] == "fi-pricing"
+
+
+# ---------------- short #18 regressions ----------------
+def test_highlighted_words_are_never_split_mid_word():
+    from bot import scenes
+    m = scenes.highlight_markup("Many think *simple interest* equals the whole picture", 13)
+    assert "si\n" not in m and ">simple interest</span>" in m            # stays whole, and gold
+    long = scenes.highlight_markup("Watch *the time value of money in action* today", 13)
+    assert long.count("<span") == 1 and "action</span>" in long                # a long phrase wraps between words
+    assert "exponentially." in scenes.highlight_markup("It grows exponentially.", 8)   # long word kept whole
+
+
+def test_long_card_text_is_sent_back_and_never_cut_mid_word():
+    plan = {"title": "t", "topic": "t", "scenes": [
+        {"type": "hook", "text": "Many people think that simple interest is the whole picture of how money grows",
+         "narration": "w " * 20},
+        {"type": "point", "text": "The result is more than 1,000 dollars times 1.3 because each year's interest earns interest",
+         "narration": "w " * 20},
+        {"type": "growth", "principal": 1000, "rate": 0.06, "years": 5, "narration": "So it grows {multiple}."},
+        {"type": "point", "text": "p", "narration": ""}]}
+    issues = " | ".join(planner._problems(plan))
+    assert "scene 1 on-screen text has 14 words" in issues and "scene 2 on-screen text has 15 words" in issues
+    assert "scene 4 (point) has no narration" in issues
+    s = planner.enrich_scene({"type": "point", "narration": "x", "text": "The result is more than $1,000 times 1.3 "
+                              "because each year's interest earns interest, again and again"})
+    assert s["text"].endswith("...") and "interes..." not in s["text"] and len(s["text"]) <= 93
+
+
+def test_times_before_multiple_is_sent_back():
+    plan = {"title": "t", "topic": "t", "scenes": [
+        {"type": "hook", "text": "h", "narration": "w " * 20},
+        {"type": "growth", "principal": 1000, "rate": 0.06, "years": 5,
+         "narration": "That's more than {principal} times {multiple} because interest earns interest."}]}
+    assert any("don't write 'times' before {multiple}" in i for i in planner._problems(plan))
+
+
+def test_growth_compares_compounding_with_simple_interest():
+    g = finance.growth(1000, 0.06, 5)
+    assert round(g["simple_final"], 2) == 1300.0 and round(g["compound_extra"], 2) == 38.23
+    assert finance.times(g["multiple"]) == "1.34 times"          # not '1.3 times', which is simple interest
+    s = planner.enrich_scene({"type": "growth", "principal": 1000, "rate": 0.06, "years": 30, "narration": "x"})
+    assert s["values"]["simple_final"] == "$2,800" and s["values"]["compound_extra"] == "$2,943"
+    m = finance.growth(0, 0.12, 1, 100)                           # monthly: each deposit earns simple interest
+    assert abs(m["simple_final"] - sum(100 * (1 + 0.12 * (1 - k / 12)) for k in range(1, 13))) < 1e-9

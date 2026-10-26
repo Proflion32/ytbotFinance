@@ -12,7 +12,7 @@
   },
   "lessons": [
     {"id": "tvm-fv", "area": "quant", "title": "Future value and compounding",
-     "teach": "FV = PV(1+r)^n: what each symbol means, why returns earn returns, and how n drives the result. Equation scene, then a growth calculator."},
+     "teach": "FV = PV(1+r)^n: what each symbol means, why returns earn returns, and how n drives the result. Equation scene, then a growth calculator on a lump sum over a long enough horizon (20+ years) that compounding visibly pulls away from simple interest; compare the two with {final} and {simple_final}."},
     {"id": "tvm-pv", "area": "quant", "title": "Present value and discounting",
      "teach": "PV = FV/(1+r)^n as the reverse of compounding; why a higher discount rate or a longer wait lowers PV. Equation scene, then present_value."},
     {"id": "tvm-ear", "area": "quant", "title": "Stated rate vs effective annual rate",

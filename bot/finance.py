@@ -44,8 +44,9 @@ def pct(r: float, decimals: int = 1) -> str:
 
 
 def times(x: float) -> str:
-    """Spoken multiple, e.g. 2.15 -> '2.2 times'."""
-    return f"{_trim(f'{x:.1f}')} times"
+    """Spoken multiple, e.g. 2.15 -> '2.1 times'; small ones keep two decimals (1.34, not 1.3) so a 1.338x result
+    can't be mistaken for simple interest's 1.3x."""
+    return f"{_trim(f'{x:.2f}' if x < 2 else f'{x:.1f}')} times"
 
 
 def years_str(y: float) -> str:
@@ -67,11 +68,19 @@ def growth_value(principal, rate, years_elapsed, monthly=0.0, n=None):
     return fv_p + fv_c
 
 
+def simple_value(principal, rate, years, monthly=0.0):
+    """Simple interest: interest only on what was put in, never on earlier interest (contributions at month ends)."""
+    months = int(round(years * 12))
+    return principal * (1 + rate * years) + sum(monthly * (1 + rate * (years - k / 12)) for k in range(1, months + 1))
+
+
 def growth(principal, rate, years, monthly=0.0, n=None):
     final = growth_value(principal, rate, years, monthly, n)
     contributed = principal + monthly * 12 * years
+    simple = simple_value(principal, rate, years, monthly)
     return {"final": final, "contributed": contributed, "earned": final - contributed,
-            "multiple": final / contributed if contributed else float("nan")}
+            "multiple": final / contributed if contributed else float("nan"),
+            "simple_final": simple, "compound_extra": final - simple}
 
 
 def loan(principal, annual_rate, years):
@@ -237,7 +246,8 @@ def spoken_values(kind: str, res: dict, params: dict) -> dict:
 
     if kind == "growth":
         v.update(final=money(res["final"], True), contributed=money(res["contributed"], True),
-                 earned=money(res["earned"], True))
+                 earned=money(res["earned"], True), simple_final=money(res["simple_final"], True),
+                 compound_extra=money(res["compound_extra"], True))
         if res["contributed"]:
             v["multiple"] = times(res["multiple"])
     elif kind == "present_value":

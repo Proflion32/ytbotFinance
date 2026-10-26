@@ -22,18 +22,25 @@ def txt(s, size=24, color=C.FG, bold=False, **kw):
 
 
 def highlight_markup(text: str, chars: int) -> str:
-    """Wraps text and colours each *starred* phrase gold where it actually is. Colouring by matching text would
-    also colour every other 'n' on the card when the star is around a single letter."""
-    nbsp = "\u00a0"   # keeps a highlighted phrase on one line when wrapping
-    highlights = [h.strip().replace(" ", nbsp) for h in re.findall(r"\*([^*]+)\*", text) if h.strip()]
-    plain = re.sub(r"\*([^*]+)\*", lambda m: m.group(1).strip().replace(" ", nbsp), text).replace("*", "")
-    wrapped, markup, pos = textwrap.fill(plain, chars), "", 0
-    for h in highlights:   # in order, as a whole word
-        m = re.compile(r"(?<!\w)" + re.escape(h) + r"(?!\w)").search(wrapped, pos)
+    """Wraps text without ever breaking inside a word, and colours each *starred* phrase gold where it actually is.
+    (Colouring by matching text would also colour every other 'n' on the card when the star is around one letter.)"""
+    nbsp = "\u00a0"
+    phrases = [h.strip() for h in re.findall(r"\*([^*]+)\*", text) if h.strip()]
+
+    def keep_together(m):   # a short highlighted phrase stays on one line; a long one may wrap between its words
+        h = m.group(1).strip()
+        return h.replace(" ", nbsp) if len(h) <= chars + 5 else h
+
+    plain = re.sub(r"\*([^*]+)\*", keep_together, text).replace("*", "")
+    wrapped = textwrap.fill(plain, chars, break_long_words=False, break_on_hyphens=False)
+    markup, pos = "", 0
+    for h in phrases:   # in order, as whole words, allowing a line break between the phrase's words
+        pattern = r"(?<!\w)" + r"[\s\u00a0]+".join(re.escape(w) for w in h.split()) + r"(?!\w)"
+        m = re.compile(pattern).search(wrapped, pos)
         if not m:
             continue
         markup += html.escape(wrapped[pos:m.start()], quote=False) + \
-            f'<span foreground="{C.GOLD}">{html.escape(h, quote=False)}</span>'
+            f'<span foreground="{C.GOLD}">{html.escape(m.group(0), quote=False)}</span>'
         pos = m.end()
     return markup + html.escape(wrapped[pos:], quote=False)
 
@@ -147,9 +154,15 @@ class SpecScene(Scene):
                         txt(f"{Y} yrs", 16, C.MUTED).next_to(ax.c2p(Y, 0), DOWN, buff=0.12).align_to(ax, RIGHT))
         parts = ([f"{short_money(P)} start"] if P else []) + ([f"{short_money(M)}/mo"] if M else [])
         info = txt(" + ".join(parts) + f" at {finance.pct(r, 2)}", 18, C.MUTED)
-        fit(info).next_to(ax, UP, buff=0.25)
         put_in = DashedVMobject(ax.plot(lambda x: P + 12 * M * x, x_range=[0, Y], color=C.MUTED, stroke_width=3),
                                 num_dashes=30)
+        if M == 0 and r > 0:   # a lump sum: show simple interest too, the line compounding pulls away from
+            put_in = VGroup(put_in, DashedVMobject(ax.plot(lambda x: P * (1 + r * x), x_range=[0, Y], color=C.BLUE,
+                                                           stroke_width=3), num_dashes=30))
+            # labelled in the line above the chart, in the dashed line's colour, so it never sits on a curve
+            info = VGroup(info, txt(f"simple interest {short_money(res['simple_final'])}", 18, C.BLUE)
+                          ).arrange(RIGHT, buff=0.3)
+        fit(info).next_to(ax, UP, buff=0.25)
         t = ValueTracker(0.001)
         curve = always_redraw(lambda: ax.plot(f, x_range=[0, max(t.get_value(), 0.001)],
                                               color=C.ACCENT, stroke_width=6))
