@@ -19,7 +19,30 @@
     "duration_s": 71.4,
     "length_bucket": "over_60s",
     "selection_mode": "category:explore, hook:explore",
-    "privacy": "private",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-10-26",
+    "video_id": "AgrzhJOc9hg",
+    "title": "What If You Owned a High\u2011Margin Company? #Shorts",
+    "topic": "company_financials",
+    "category": "company_financials",
+    "hook_style": "what_if",
+    "primary_format": "text",
+    "scene_types": [
+      "hook",
+      "point",
+      "point",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 37.3,
+    "length_bucket": "under_40s",
+    "selection_mode": "category:explore, hook:explore",
+    "privacy": "public",
     "voice": "orpheus"
   }
 ]
