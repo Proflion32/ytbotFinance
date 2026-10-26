@@ -33,6 +33,31 @@ Scene types (use the scenes the idea needs, at most 10; every scene needs "type"
      placeholders: {present_value} {amount} {rate} {years} {discount_share} (how much smaller, as %)
 - "rule72": {"rate": decimal}   placeholders: {years_to_double} {exact_years}
 - "inflation": {"amount": number, "rate": decimal, "years": int}   placeholders: {real_value} {lost_pct}
+- "ear": {"stated_rate": decimal, "periods": compounding periods per year}   placeholders: {stated_rate} {periods} {ear}
+- "npv": {"rate": discount rate decimal, "cashflows": [today's outlay as a negative number, then end of year 1, 2, ...]
+     (2-11 flows)}   placeholders: {npv} {irr} {outlay} {pv_inflows} {rate}
+     Shows each cash flow shrinking to its value today, then the NPV and IRR.
+- "bond": {"face": 1000, "coupon_rate": decimal, "ytm": decimal, "years": int, "freq": 1 annual or 2 semiannual}
+     placeholders: {price} {status} ("a premium", "a discount" or "par") {current_yield} {mac_duration} {mod_duration}
+                   (years) {price_up} (price if the yield rises 1 point) {price_change} (that fall, as %) {face}
+                   {coupon_rate} {ytm} {years}
+     Shows the price-yield curve with this bond on it.
+- "capm": {"rf": decimal, "beta": number, "market_return": decimal}
+     placeholders: {expected_return} {market_premium} (market return minus risk-free) {risk_premium} (beta times it)
+                   {rf} {beta} {market_return}. Shows the security market line with the stock on it.
+- "portfolio": {"label_1": "<= 2 words", "return_1": d, "risk_1": standard deviation d, "label_2": ..., "return_2": d,
+     "risk_2": d, "correlation": -1 to 1, "weight_1": decimal weight of asset 1}
+     placeholders: {port_return} {port_risk} {avg_risk} (weighted average risk, what you'd get with correlation 1)
+                   {risk_saved} (avg_risk minus port_risk) {weight_1} {weight_2} {correlation}
+     Shows every mix of the two assets as a curve and this portfolio on it.
+- "wacc": {"equity_value": n, "debt_value": n, "cost_equity": d, "cost_debt": d (pre-tax), "tax_rate": d}
+     placeholders: {wacc} {equity_weight} {debt_weight} {after_tax_debt} {cost_equity} {cost_debt} {tax_rate}
+- "ddm": {"dividend": dividend just paid (D0), "required_return": d, "growth_rate": d (must be below required_return)}
+     placeholders: {value} {next_dividend} (D1) {value_low} {value_high} (value with growth 1 point lower / higher)
+                   {dividend} {required_return} {growth_rate}
+- "option": {"kind": "call" or "put", "position": "long" or "short", "strike": n, "premium": n, "price_at": optional
+     share price at expiry}   placeholders: {breakeven} {max_loss} {max_gain} (may be "unlimited") {strike}
+                   {premium} {profit_at} {price_at}. Shows the profit diagram at expiry.
 - "fred_chart": {"series": one of these ids (with what each one measures): %FRED%}
      placeholders: {latest} {start} {latest_date} (e.g. "September 2026") {start_year}
 - "sec_chart": one company over its last 5 fiscal years, from its SEC filings.
@@ -66,8 +91,23 @@ SPOKEN_RULES = """How the narration must sound (it is read aloud by a text-to-sp
 - Each number must mean exactly what its placeholder says; don't reuse one placeholder to mean something else.
 """
 
-SYSTEM = """You write scripts for a YouTube Shorts channel that explains one money, investing or finance idea clearly,
-with clean animated charts and equations (no people, no stock footage).
+SYSTEM = """You write scripts for a YouTube Shorts channel that teaches exam-level finance to finance students: the core
+topics of a first professional finance exam and a university finance degree (time value of money, capital budgeting,
+financial statements, equity and bond valuation, derivatives, portfolio theory). Each video teaches ONE lesson with
+clean animated charts and equations (no people, no stock footage). Never mention any exam body, its trademarks or
+its curriculum by name, and never claim to be affiliated with one.
+
+How to teach (the default shape; adapt it when the lesson needs):
+1. Hook: why this matters, or the exam-style question the lesson answers.
+2. The concept in one or two sentences, using the correct technical term and defining it in plain words.
+3. The formula as an equation scene, read aloud, with what each symbol means.
+4. A worked example on a calculator or data scene: say the inputs, then reveal the result.
+5. What the result means: the intuition, why it comes out that way.
+6. One common mistake or exam trap.
+7. Outro: a one-sentence summary of the rule to remember.
+Be precise: a finance student should be able to answer an exam question on this after watching. Depth beats breadth.
+If the lesson is one part of a series, teach only that part, mention the part number in the title, and end the
+outro sentence by saying what the next part covers.
 Rules:
 - Educational only. Never tell viewers to buy, sell or hold any specific security, and never predict prices.
 - Company and macro data scenes illustrate a concept; describe them neutrally.
@@ -91,8 +131,7 @@ Rules:
 - There's no target length. Make the video as long as the idea needs to be genuinely clear and useful, and no
   longer: every scene and sentence must earn its place. Never pad, never repeat a point or a number, and don't
   cut a step the viewer needs to follow the reasoning.
-- One idea per video: pick the single most useful point for this topic and explain it well. Don't tour several
-  related ideas; each of those can be its own video.
+- Teach only the lesson you're given. Don't tour related ideas; each of those is its own lesson.
 - Scene 1 must be a "hook" that matches the requested hook style; the last scene must be "outro".
 - Every claim must be accurate and standard (as taught in a university finance course), and the scenes
   must actually demonstrate the claim the video makes.
@@ -105,8 +144,8 @@ topic, title, description (2 short sentences), tags (5-10 short strings), scenes
 
 DISCLAIMER = "Educational content, not financial advice."
 # No target length: a video is as long as its idea needs. These only catch broken or runaway scripts
-# (YouTube Shorts can be up to 3 minutes; ~230 spoken words is about 95 seconds).
-MIN_WORDS, MAX_WORDS = 50, 230
+# (YouTube Shorts can be up to 3 minutes; ~260 spoken words is about 110 seconds).
+MIN_WORDS, MAX_WORDS = 50, 260
 MAX_SCENES = 10
 MAX_SCENE_WORDS = 45   # ~18 seconds; longer and the picture sits still while the voice keeps going
 PLACEHOLDER = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}")
@@ -127,14 +166,42 @@ def _pick(options: list[str], stats: dict, history_counts: dict) -> tuple[str, s
     return random.choices([o for o, _ in scored], weights=weights, k=1)[0], "exploit"
 
 
-def choose_brief(catalog: dict, history: list, insights: dict) -> dict:
-    cat_counts, hook_counts = {}, {}
+def next_lesson(catalog: dict, history: list, skip=()) -> tuple[dict, int]:
+    """The next lesson in the curriculum and how many times it has been taught before.
+    Part 2 of a series always follows part 1. Otherwise the areas take turns (so the channel doesn't post ten
+    quant videos in a row), each area working through its lessons in order. When every lesson has been taught,
+    it starts again from the top with fresh examples."""
+    lessons = catalog["lessons"]
+    taught = {}
     for h in history:
-        cat_counts[h.get("category")] = cat_counts.get(h.get("category"), 0) + 1
+        if h.get("lesson"):
+            taught[h["lesson"]] = taught.get(h["lesson"], 0) + 1
+    last = next((h.get("lesson") for h in reversed(history) if h.get("lesson")), None)
+    follow = next((l for l in lessons if last and l.get("after") == last and l["id"] not in skip), None)
+    if follow and taught.get(follow["id"], 0) < taught.get(last, 0):
+        return follow, taught.get(follow["id"], 0)
+    starts = [l for l in lessons if not l.get("after") and l["id"] not in skip] or \
+        [l for l in lessons if not l.get("after")]
+    rnd = min(taught.get(l["id"], 0) for l in starts)
+    pool = [l for l in starts if taught.get(l["id"], 0) == rnd]
+    per_area = {}
+    for h in history:
+        per_area[h.get("category")] = per_area.get(h.get("category"), 0) + 1
+    order = list(catalog["areas"])
+    pick = min(pool, key=lambda l: (per_area.get(l["area"], 0), order.index(l["area"]) if l["area"] in order else 99,
+                                    lessons.index(l)))
+    return pick, rnd
+
+
+def choose_brief(catalog: dict, history: list, insights: dict, skip=()) -> dict:
+    """skip: lessons that already failed today, so one broken lesson can't block the whole curriculum."""
+    lesson, times_taught = next_lesson(catalog, history, skip)
+    hook_counts = {}
+    for h in history:
         hook_counts[h.get("hook_style")] = hook_counts.get(h.get("hook_style"), 0) + 1
-    category, cmode = _pick(list(catalog["categories"]), insights.get("by_category", {}), cat_counts)
     hook, hmode = _pick(list(catalog["hook_styles"]), insights.get("by_hook_style", {}), hook_counts)
-    return {"category": category, "hook_style": hook, "mode": f"category:{cmode}, hook:{hmode}"}
+    return {"category": lesson["area"], "lesson": lesson["id"], "times_taught": times_taught, "hook_style": hook,
+            "mode": f"curriculum, hook:{hmode}"}
 
 
 def _performance_notes(insights: dict) -> str:
@@ -152,9 +219,23 @@ def _performance_notes(insights: dict) -> str:
     return "\n".join(lines)
 
 
+NEW_CALCULATORS = {"ear", "npv", "bond", "capm", "portfolio", "wacc", "ddm", "option"}
 DEMO_TYPES = {"growth", "compare_growth", "real_return", "present_value", "loan", "rule72", "inflation",
-              "fred_chart", "sec_chart", "company_compare"}
+              "fred_chart", "sec_chart", "company_compare"} | NEW_CALCULATORS
 DATA_TYPES = {"fred_chart", "sec_chart", "company_compare"}
+
+
+CALC_PLACEHOLDERS = {
+    "ear": {"stated_rate", "periods", "ear"},
+    "npv": {"rate", "npv", "irr", "outlay", "pv_inflows"},
+    "bond": {"face", "coupon_rate", "ytm", "years", "price", "current_yield", "mac_duration", "mod_duration",
+             "price_up", "price_change", "status"},
+    "capm": {"rf", "beta", "market_return", "expected_return", "market_premium", "risk_premium"},
+    "portfolio": {"weight_1", "weight_2", "correlation", "port_return", "port_risk", "avg_risk", "risk_saved"},
+    "wacc": {"wacc", "equity_weight", "debt_weight", "after_tax_debt", "cost_equity", "cost_debt", "tax_rate"},
+    "ddm": {"dividend", "required_return", "growth_rate", "value", "next_dividend", "value_low", "value_high"},
+    "option": {"strike", "premium", "breakeven", "max_loss", "max_gain", "price_at", "profit_at"},
+}
 
 
 def provided_placeholders(scenes: list) -> set:
@@ -180,6 +261,8 @@ def provided_placeholders(scenes: list) -> set:
             out |= {"years_to_double", "exact_years", "rate"}
         elif t == "inflation":
             out |= {"real_value", "lost_pct", "amount", "rate", "years"}
+        elif t in CALC_PLACEHOLDERS:
+            out |= CALC_PLACEHOLDERS[t]
         elif t == "fred_chart":
             out |= {"latest", "start", "latest_date", "start_year"}
         elif t == "sec_chart":
@@ -205,8 +288,11 @@ def _placeholder_problems(plan: dict, scenes: list) -> list[str]:
     return out
 
 
-INPUT_KEYS = ("principal", "monthly", "amount", "years", "rate", "nominal_rate", "inflation")
-RATE_KEYS = ("rate", "nominal_rate", "inflation")
+RATE_KEYS = ("rate", "nominal_rate", "inflation", "stated_rate", "coupon_rate", "ytm", "rf", "market_return",
+             "return_1", "return_2", "risk_1", "risk_2", "weight_1", "cost_equity", "cost_debt", "tax_rate",
+             "required_return", "growth_rate")
+INPUT_KEYS = ("principal", "monthly", "amount", "years", "periods", "cashflows", "face", "freq", "beta",
+              "correlation", "equity_value", "debt_value", "dividend", "strike", "premium", "price_at") + RATE_KEYS
 NUMBER_NAMES = re.compile(r"S&P\s?500|Fortune\s?500|Russell\s?2000|401\s?\(?k\)?|403\s?\(?b\)?|529\s+plans?|"
                           r"50/30/20|24/7|rule of 72|\b(?:age|aged)\s+\d+|\b\d+\s*-?\s*years?\s*-?\s*old\b|"
                           r"\b(?:your|their|his|her|my)\s+\d0s\b", re.I)
@@ -228,14 +314,17 @@ def _allowed_numbers(scenes: list) -> list:
             for k in INPUT_KEYS:
                 if k not in d:
                     continue
-                try:
-                    x = _number(d[k], percent_ok=True)
-                except (ValueError, TypeError):
-                    continue
-                vals.append(x)
-                if k in RATE_KEYS:
-                    r = x if str(d[k]).strip().endswith("%") or x <= 1 else x / 100
-                    vals += [r, r * 100]
+                for raw in (d[k] if isinstance(d[k], list) else [d[k]]):
+                    try:
+                        x = _number(raw, percent_ok=True)
+                    except (ValueError, TypeError):
+                        continue
+                    vals += [x, abs(x)]
+                    if k in RATE_KEYS:
+                        r = x if str(raw).strip().endswith("%") or abs(x) <= 1 else x / 100
+                        vals += [r, r * 100]
+                        if k == "weight_1":   # the other asset's weight
+                            vals += [1 - r, 100 - r * 100]
     return vals
 
 
@@ -405,14 +494,26 @@ def _narration_problems(scenes: list) -> list[str]:
 
 def make_plan(catalog: dict, history: list, insights: dict, feedback: str = "", brief: dict | None = None) -> dict:
     brief = brief or choose_brief(catalog, history, insights)
-    recent = [h["topic"] for h in history[-60:] if h.get("topic")]
+    lesson = next(l for l in catalog["lessons"] if l["id"] == brief["lesson"])
+
+    def name(h):   # the title says what a video was about; old entries sometimes only have a category as topic
+        return re.sub(r"\s*#shorts\s*$", "", str(h.get("title") or ""), flags=re.I).strip() or str(h.get("topic") or "")
+
+    past = [h for h in history if name(h)]
+    recent = [name(h) for h in past[-60:]]
+    seen = recent + [str(h["topic"]) for h in past[-60:] if h.get("topic")]
+    before = [name(h) for h in past if h.get("lesson") == lesson["id"]]
     user = (
-        f"Category: {brief['category']} - {catalog['categories'][brief['category']]}\n"
+        f"Lesson: {lesson['title']}\n"
+        f"Topic area: {catalog['areas'].get(lesson['area'], lesson['area'])}\n"
+        f"What to teach: {lesson['teach']}\n"
         f"Hook style: {brief['hook_style']} - {catalog['hook_styles'][brief['hook_style']]}\n\n"
-        f"{_performance_notes(insights)}\n\n"
-        "Topics already covered (do NOT repeat or closely rephrase):\n"
+        + (f"This lesson was taught before as: {'; '.join(before)}. Teach it again with a different worked example "
+           f"and angle.\n\n" if before else "")
+        + f"{_performance_notes(insights)}\n\n"
+        "Videos already published (don't repeat their titles or examples):\n"
         + ("\n".join(f"- {t}" for t in recent[-40:]) or "- (none yet)")
-        + "\n\nPick a fresh, specific topic in this category and write the full plan."
+        + "\n\nWrite the full plan for this lesson."
     )
     if feedback:
         user += (f"\n\nA previous plan for this video was rejected: {feedback}\nWrite a different plan whose story "
@@ -429,7 +530,7 @@ def make_plan(catalog: dict, history: list, insights: dict, feedback: str = "", 
             break
         issues = _problems(plan)
         topic = str(plan.get("topic", ""))
-        if any(difflib.SequenceMatcher(None, topic.lower(), t.lower()).ratio() > 0.8 for t in recent):
+        if any(difflib.SequenceMatcher(None, topic.lower(), t.lower()).ratio() > 0.9 for t in seen):
             issues.append(f"'{topic}' is too close to a past topic; choose something clearly different")
         # structural problems are serious; wording problems get fixed later by review() and speakable()
         soft = set(_narration_problems([s for s in plan.get("scenes") or [] if isinstance(s, dict)])) \
@@ -446,8 +547,10 @@ def make_plan(catalog: dict, history: list, insights: dict, feedback: str = "", 
             "\n\nIt has these problems. Fix them and return the FULL corrected plan:\n- " + "\n- ".join(issues)
     plan = best
     plan["category"] = brief["category"]
+    plan["lesson"] = lesson["id"]
     plan["hook_style"] = brief["hook_style"]
     plan["selection_mode"] = brief["mode"]
+    plan["brief"] = brief
     return plan
 
 
@@ -512,7 +615,8 @@ def _as_point(scene: dict, why: str) -> dict:
     sentences = re.split(r"(?<=[.!?])\s+", str(scene.get("narration", "")))
     narration = " ".join(x for x in sentences if not PLACEHOLDER.search(x))  # drop numbers we no longer have
     text = PLACEHOLDER.sub("", str(scene.get("title") or "")).strip() or " ".join(narration.split()[:8])
-    return {"type": "point", "narration": narration, "text": text, "title": "", "tone": scene.get("tone", "")}
+    return {"type": "point", "narration": narration, "text": text, "title": "", "tone": scene.get("tone", ""),
+            "fallback_from": scene.get("type"), "fallback_reason": why[:200]}
 
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
@@ -527,7 +631,7 @@ def _sec_fmt(unit: str):
     return (lambda v: finance.pct(v / 100, 1)) if unit == "%" else (lambda v: finance.money(v, True))
 
 
-CALCULATORS = {"growth", "compare_growth", "real_return", "present_value", "loan", "rule72", "inflation"}
+CALCULATORS = {"growth", "compare_growth", "real_return", "present_value", "loan", "rule72", "inflation"} | NEW_CALCULATORS
 
 
 def _input_problems(scenes: list) -> list[str]:
@@ -549,6 +653,61 @@ def enrich_scene(s: dict) -> dict:
         return _prepare(s)
     except Exception as e:
         return _as_point(s, str(e))
+
+
+def _new_calculator(t: str, s: dict):
+    """Parses and range-checks the inputs of the exam-level calculators, then runs them."""
+    if t == "ear":
+        p = {"stated_rate": _rate_field(s, "stated_rate", 0.001, 1), "periods": _field(s, "periods", 1, 365, integer=True)}
+        return p, finance.ear(p["stated_rate"], p["periods"])
+    if t == "npv":
+        raw = s.get("cashflows")
+        if not isinstance(raw, list) or not 2 <= len(raw) <= 11:
+            raise ValueError("cashflows must be a list of 2-11 numbers, today's first")
+        cfs = [_number(x) for x in raw]
+        if cfs[0] >= 0 or not any(c > 0 for c in cfs[1:]) or max(abs(c) for c in cfs) > 1e12:
+            raise ValueError("the first cash flow must be negative (the outlay) and a later one positive")
+        p = {"rate": _rate_field(s, "rate", 0.0, 0.5), "cashflows": cfs}
+        return p, finance.npv(p["rate"], cfs)
+    if t == "bond":
+        p = {"face": _field(s, "face", 100, 1e7, 1000), "coupon_rate": _rate_field(s, "coupon_rate", 0, 0.3),
+             "ytm": _rate_field(s, "ytm", 0.001, 0.3), "years": _field(s, "years", 1, 40, integer=True),
+             "freq": _field(s, "freq", 1, 12, 1, integer=True)}
+        if p["freq"] not in (1, 2, 4, 12):
+            raise ValueError("freq must be 1, 2, 4 or 12")
+        return p, finance.bond(p["face"], p["coupon_rate"], p["ytm"], p["years"], p["freq"])
+    if t == "capm":
+        p = {"rf": _rate_field(s, "rf", 0, 0.2), "beta": _field(s, "beta", -1, 4),
+             "market_return": _rate_field(s, "market_return", -0.2, 0.4)}
+        return p, finance.capm(p["rf"], p["beta"], p["market_return"])
+    if t == "portfolio":
+        p = {"return_1": _rate_field(s, "return_1", -0.5, 1), "return_2": _rate_field(s, "return_2", -0.5, 1),
+             "risk_1": _rate_field(s, "risk_1", 0.001, 1.5), "risk_2": _rate_field(s, "risk_2", 0.001, 1.5),
+             "correlation": _field(s, "correlation", -1, 1), "weight_1": _rate_field(s, "weight_1", 0, 1),
+             "label_1": str(s.get("label_1") or "Asset A")[:14], "label_2": str(s.get("label_2") or "Asset B")[:14]}
+        return p, finance.portfolio(p["return_1"], p["return_2"], p["risk_1"], p["risk_2"], p["correlation"],
+                                    p["weight_1"])
+    if t == "wacc":
+        p = {"equity_value": _field(s, "equity_value", 1, 1e13), "debt_value": _field(s, "debt_value", 0, 1e13),
+             "cost_equity": _rate_field(s, "cost_equity", 0, 1), "cost_debt": _rate_field(s, "cost_debt", 0, 1),
+             "tax_rate": _rate_field(s, "tax_rate", 0, 0.6)}
+        return p, finance.wacc(**p)
+    if t == "ddm":
+        p = {"dividend": _field(s, "dividend", 0.01, 1e4), "required_return": _rate_field(s, "required_return", 0.01, 0.5),
+             "growth_rate": _rate_field(s, "growth_rate", -0.1, 0.3)}
+        if p["growth_rate"] >= p["required_return"]:
+            raise ValueError("growth must be below the required return or the model has no answer")
+        return p, finance.ddm(p["dividend"], p["required_return"], p["growth_rate"])
+    if t == "option":
+        kind, position = str(s.get("kind", "")).lower(), str(s.get("position") or "long").lower()
+        if kind not in ("call", "put") or position not in ("long", "short"):
+            raise ValueError("kind must be call or put, position long or short")
+        p = {"kind": kind, "position": position, "strike": _field(s, "strike", 0.01, 1e6),
+             "premium": _field(s, "premium", 0, 1e6)}
+        if s.get("price_at") not in (None, ""):
+            p["price_at"] = _field(s, "price_at", 0, 1e7)
+        return p, finance.option(kind, position, p["strike"], p["premium"], p.get("price_at"))
+    raise ValueError(f"unknown calculator {t}")
 
 
 def _prepare(s: dict) -> dict:
@@ -594,6 +753,9 @@ def _prepare(s: dict) -> dict:
              "years": _field(s, "years", 1, 80, integer=True)}
         res = finance.inflation(p["amount"], p["rate"], p["years"])
         s.update(params=p, result=res, values=finance.spoken_values("inflation", res, p))
+    elif t in NEW_CALCULATORS:
+        p, res = _new_calculator(t, s)
+        s.update(params=p, result=res, values=finance.spoken_values(t, res, p))
     elif t == "fred_chart":
         d = data_sources.fred(str(s.get("series", "")).upper())
         if d["unit"] == "%":
@@ -732,7 +894,7 @@ shows, and the draft narration: with {placeholders}, and as "as_heard" with the 
 1. Check the story against the REAL numbers. Every claim must match them: bigger or smaller, thin or huge, rose or
    fell, most or least, surprising or expected. The hook's question or myth must be answered by what the video
    actually shows, the takeaway must follow from the numbers, and nothing may contradict anything else.
-2. Rewrite the narration so it is true, clear to a beginner, flows naturally from scene to scene, and sounds like a
+2. Rewrite the narration so it is true, technically correct and clear to a finance student, flows naturally from scene to scene, and sounds like a
    warm human host. Keep the scene order. Cut filler, repetition and anything that doesn't help the viewer
    understand, but keep every step the explanation needs: a tighter script beats a longer one.
 3. Give a verdict: "ok" if nothing was false or illogical (you only polished the wording), "fixed" if something was
@@ -902,7 +1064,7 @@ class PlanError(RuntimeError):
 
 
 CTA_WORDS = re.compile(r"\b(follow|subscribe|like and|comment|the bell|channel)\b", re.I)
-TAGLINE = re.compile(r"\b(daily|every day|tips?|ideas? a day|more videos)\b", re.I)
+TAGLINE = re.compile(r"\b(daily|every day|tips?|ideas? a day|lessons? a day|more videos)\b", re.I)
 
 
 def _outro(scene: dict) -> dict:
@@ -963,10 +1125,14 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
         s["tone"] = tone
     scenes = [s for s in scenes[:-1] if s["narration"]] + [_outro(scenes[-1])]
 
-    # never ship a video that lost its opening or most of its script
+    # never ship a video that lost its opening, its demonstration or most of its script
     words = sum(len(s["narration"].split()) for s in scenes)
     if strict and scenes[0]["type"] != "hook":
         raise PlanError("the video would start without its hook")
+    if strict and not any(s["type"] in DEMO_TYPES for s in scenes):
+        why = "; ".join(f"{s['fallback_from']} failed ({s['fallback_reason']})" for s in scenes if s.get("fallback_from"))
+        raise PlanError("no calculator or chart scene survived, so the video would be text only"
+                        + (f": {why}. Use a different calculator or data scene" if why else ""))
     if strict and (len(scenes) < 3 or words < MIN_WORDS):
         raise PlanError(f"only {len(scenes)} scenes / {words} words survived validation")
 
@@ -978,7 +1144,7 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
     # title: placeholders allowed; if one can't be filled or it types numbers itself, fall back to the topic
     title, missing = _fill(plan.get("title") or plan.get("topic") or "", {}, global_vals)
     if missing or not title.strip() or _unjustified(plan.get("title") or "", allowed):
-        title = str(plan.get("topic") or "One money idea in 45 seconds")
+        title = str(plan.get("topic") or "One finance lesson")
     title = _clean_meta(re.sub(r"#shorts", "", title, flags=re.I))[:88].rstrip()
     plan["title"] = f"{title} #Shorts"
 

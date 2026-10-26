@@ -106,6 +106,113 @@ def inflation(amount, rate, years):
     return {"real_value": real, "lost": amount - real, "lost_pct": 1 - real / amount}
 
 
+def ear(stated_rate, periods):
+    """Effective annual rate from a stated (nominal) annual rate compounded `periods` times a year."""
+    return {"ear": (1 + stated_rate / periods) ** periods - 1}
+
+
+def npv(rate, cashflows):
+    """cashflows[0] happens today (usually negative), cashflows[t] at the end of year t."""
+    pvs = [cf / (1 + rate) ** t for t, cf in enumerate(cashflows)]
+    return {"npv": sum(pvs), "pvs": pvs, "irr": irr(cashflows),
+            "outlay": -cashflows[0], "pv_inflows": sum(pvs[1:])}
+
+
+def irr(cashflows):
+    """The rate that makes NPV zero (bisection); None when the cash flows never change sign."""
+    f = lambda r: sum(cf / (1 + r) ** t for t, cf in enumerate(cashflows))
+    lo, hi = -0.99, 10.0
+    if f(lo) * f(hi) > 0:
+        return None
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if f(lo) * f(mid) <= 0:
+            hi = mid
+        else:
+            lo = mid
+    return (lo + hi) / 2
+
+
+def bond_price(face, coupon_rate, ytm, years, freq=1):
+    n, c, y = int(round(years * freq)), face * coupon_rate / freq, ytm / freq
+    return sum(c / (1 + y) ** t for t in range(1, n + 1)) + face / (1 + y) ** n
+
+
+def bond(face, coupon_rate, ytm, years, freq=1):
+    """Price, current yield, Macaulay and modified duration, and the price after a 1-point rise in yield."""
+    n, c, y = int(round(years * freq)), face * coupon_rate / freq, ytm / freq
+    flows = [(t, c + (face if t == n else 0)) for t in range(1, n + 1)]
+    price = sum(cf / (1 + y) ** t for t, cf in flows)
+    mac = sum(t * cf / (1 + y) ** t for t, cf in flows) / price / freq
+    up = bond_price(face, coupon_rate, ytm + 0.01, years, freq)
+    status = "a premium" if price > face * 1.0005 else "a discount" if price < face * 0.9995 else "par"
+    return {"price": price, "current_yield": face * coupon_rate / price, "mac_duration": mac,
+            "mod_duration": mac / (1 + y), "price_up": up, "price_change": up / price - 1, "status": status}
+
+
+def capm(rf, beta, market_return):
+    return {"expected_return": rf + beta * (market_return - rf), "market_premium": market_return - rf,
+            "risk_premium": beta * (market_return - rf)}
+
+
+def portfolio_risk(r1, r2, sd1, sd2, corr, w1):
+    w2 = 1 - w1
+    var = (w1 * sd1) ** 2 + (w2 * sd2) ** 2 + 2 * w1 * w2 * corr * sd1 * sd2
+    return w1 * r1 + w2 * r2, math.sqrt(max(var, 0.0))
+
+
+def portfolio(r1, r2, sd1, sd2, corr, w1):
+    """Two-asset portfolio: return, risk, and how much risk diversification removes vs the weighted average."""
+    ret, sd = portfolio_risk(r1, r2, sd1, sd2, corr, w1)
+    avg = w1 * sd1 + (1 - w1) * sd2
+    return {"port_return": ret, "port_risk": sd, "avg_risk": avg, "risk_saved": avg - sd}
+
+
+def wacc(equity_value, debt_value, cost_equity, cost_debt, tax_rate):
+    total = equity_value + debt_value
+    we, wd = equity_value / total, debt_value / total
+    after_tax = cost_debt * (1 - tax_rate)
+    return {"wacc": we * cost_equity + wd * after_tax, "equity_weight": we, "debt_weight": wd,
+            "after_tax_debt": after_tax}
+
+
+def ddm(dividend, required_return, growth_rate):
+    """Gordon growth model. `dividend` is the one just paid (D0); value = D1 / (r - g).
+    Also the value with growth one point lower and higher, to show how sensitive the model is."""
+    gg = lambda g: dividend * (1 + g) / (required_return - g) if required_return > g else None
+    return {"value": gg(growth_rate), "next_dividend": dividend * (1 + growth_rate),
+            "value_low": gg(growth_rate - 0.01), "value_high": gg(growth_rate + 0.01)}
+
+
+def option_profit(kind, position, strike, premium, price):
+    payoff = max(price - strike, 0) if kind == "call" else max(strike - price, 0)
+    return (payoff - premium) * (1 if position == "long" else -1)
+
+
+def option(kind, position, strike, premium, price_at=None):
+    """Profit at expiry for a long or short call or put (premium included)."""
+    if kind == "call":
+        breakeven = strike + premium
+        long_loss, long_gain = premium, None   # None = unlimited
+    else:
+        breakeven = strike - premium
+        long_loss, long_gain = premium, strike - premium
+    max_loss, max_gain = (long_loss, long_gain) if position == "long" else (long_gain, long_loss)
+    out = {"breakeven": breakeven, "max_loss": max_loss, "max_gain": max_gain}
+    if price_at is not None:
+        out["profit_at"] = option_profit(kind, position, strike, premium, price_at)
+    return out
+
+
+def money_cents(v: float) -> str:
+    """Prices quoted to the cent, e.g. bond and share values: $926.40."""
+    return f"{'-' if v < 0 else ''}{config.CURRENCY}{abs(v):,.2f}"
+
+
+def num(x: float, decimals: int = 2) -> str:
+    return _trim(f"{x:.{decimals}f}")
+
+
 # ---------- placeholder values exposed to narration / on-screen text ----------
 def spoken_values(kind: str, res: dict, params: dict) -> dict:
     v = {}
@@ -156,4 +263,46 @@ def spoken_values(kind: str, res: dict, params: dict) -> dict:
                  exact_years=f"{res['exact']:.1f}")
     elif kind == "inflation":
         v.update(real_value=money(res["real_value"], True), lost_pct=pct(res["lost_pct"], 0))
+    elif kind == "ear":
+        v.update(stated_rate=pct(params["stated_rate"], 2), periods=f"{params['periods']:g}",
+                 ear=pct(res["ear"], 2))
+    elif kind == "npv":
+        v.update(npv=money(res["npv"], True), outlay=money(res["outlay"], True),
+                 pv_inflows=money(res["pv_inflows"], True))
+        if res["irr"] is not None:
+            v["irr"] = pct(res["irr"], 1)
+    elif kind == "bond":
+        v.update(face=money(params["face"], True), coupon_rate=pct(params["coupon_rate"], 2),
+                 ytm=pct(params["ytm"], 2), price=money_cents(res["price"]),
+                 current_yield=pct(res["current_yield"], 2), mac_duration=num(res["mac_duration"]),
+                 mod_duration=num(res["mod_duration"]), price_up=money_cents(res["price_up"]),
+                 price_change=pct(abs(res["price_change"]), 1), status=res["status"])
+    elif kind == "capm":
+        v.update(rf=pct(params["rf"], 2), beta=num(params["beta"]), market_return=pct(params["market_return"], 2),
+                 expected_return=pct(res["expected_return"], 2), market_premium=pct(res["market_premium"], 2),
+                 risk_premium=pct(res["risk_premium"], 2))
+    elif kind == "portfolio":
+        v.update(weight_1=pct(params["weight_1"], 0), weight_2=pct(1 - params["weight_1"], 0),
+                 correlation=num(params["correlation"]), port_return=pct(res["port_return"], 2),
+                 port_risk=pct(res["port_risk"], 1), avg_risk=pct(res["avg_risk"], 1),
+                 risk_saved=pct(res["risk_saved"], 1))
+    elif kind == "wacc":
+        v.update(wacc=pct(res["wacc"], 2), equity_weight=pct(res["equity_weight"], 0),
+                 debt_weight=pct(res["debt_weight"], 0), after_tax_debt=pct(res["after_tax_debt"], 2),
+                 cost_equity=pct(params["cost_equity"], 2), cost_debt=pct(params["cost_debt"], 2),
+                 tax_rate=pct(params["tax_rate"], 0))
+    elif kind == "ddm":
+        v.update(dividend=money_cents(params["dividend"]), required_return=pct(params["required_return"], 2),
+                 growth_rate=pct(params["growth_rate"], 2), value=money_cents(res["value"]),
+                 next_dividend=money_cents(res["next_dividend"]))
+        for k in ("value_low", "value_high"):
+            if res[k] is not None:
+                v[k] = money_cents(res[k])
+    elif kind == "option":
+        v.update(strike=money(params["strike"], True), premium=money(params["premium"], True),
+                 breakeven=money(res["breakeven"], True),
+                 max_loss="unlimited" if res["max_loss"] is None else money(res["max_loss"], True),
+                 max_gain="unlimited" if res["max_gain"] is None else money(res["max_gain"], True))
+        if "profit_at" in res:
+            v.update(price_at=money(params["price_at"], True), profit_at=money(res["profit_at"], True))
     return v

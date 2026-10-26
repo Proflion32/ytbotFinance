@@ -96,7 +96,7 @@ class SpecScene(Scene):
         self.play(Create(bar), run_time=self.rt(0.1, 0.3, 0.5))
 
     def b_outro(self, s, dur):
-        m = rich(s.get("text") or "One money idea a day.", 38, 15).move_to(UP * 0.6)
+        m = rich(s.get("text") or C.OUTRO_TEXT, 38, 15).move_to(UP * 0.6)
         self.play(FadeIn(m, scale=0.9), run_time=self.rt(0.2, 0.3, 0.7))
 
     # ---------------- equations ----------------
@@ -275,6 +275,226 @@ class SpecScene(Scene):
         self.play(t.animate.set_value(Y), run_time=self.rt(0.55, 1.2, 5.0), rate_func=smooth)
         lost = txt(f"-{finance.pct(res['lost_pct'], 0)}", 34, C.RED, bold=True).next_to(cap, DOWN, buff=0.35)
         self.play(FadeIn(lost, scale=1.2), run_time=0.3)
+
+    # ---------------- exam-level calculators ----------------
+    def _plain_axes(self, x_range, y_range, x_len=3.6, y_len=2.6, center=DOWN * 0.35):
+        return Axes(x_range=x_range, y_range=y_range, x_length=x_len, y_length=y_len, tips=False,
+                    axis_config={"color": C.MUTED, "stroke_width": 2, "include_ticks": False}).move_to(center)
+
+    def _result(self, label, value, color=C.GOLD, y=2.55):
+        head = txt(value, 50, color, bold=True)
+        lab = txt(label, 19, C.MUTED)
+        return fit(VGroup(lab, head).arrange(DOWN, buff=0.1)).move_to(UP * y)
+
+    def b_ear(self, s, dur):
+        p, res = s["params"], s["result"]
+        r, m = p["stated_rate"], p["periods"]
+        eq = fit(MathTex(r"\text{EAR} = \left(1 + \frac{" + f"{r:g}" + "}{" + f"{m:g}" + r"}\right)^{" + f"{m:g}"
+                         + r"} - 1", font_size=50, color=C.FG)).move_to(UP * 1.9)
+        rows = VGroup()
+        top = res["ear"] or 1
+        for label, value, col in ((f"Stated rate, compounded {m:g}x a year", r, C.BLUE),
+                                  ("Effective annual rate", res["ear"], C.GOLD)):
+            lab = fit(txt(label, 19, C.FG, bold=True))
+            bar = Rectangle(width=max(2.3 * value / top, 0.05), height=0.45, fill_color=col, fill_opacity=1,
+                            stroke_width=0)
+            val = fit(txt(finance.pct(value, 2), 28, col, bold=True), 1.3)
+            rows.add(VGroup(lab, bar, val))
+        y = 0.7
+        for row in rows:
+            row[0].move_to([-1.9 + row[0].width / 2, y, 0])
+            row[1].move_to([-1.9 + row[1].width / 2, y - 0.45, 0])
+            row[2].next_to(row[1], RIGHT, buff=0.15)
+            y -= 1.3
+        self.play(Write(eq), run_time=self.rt(0.3, 0.8, 2.0))
+        self.play(FadeIn(rows[0][0]), GrowFromEdge(rows[0][1], LEFT), FadeIn(rows[0][2]), run_time=self.rt(0.15, 0.4, 1.0))
+        self.play(FadeIn(rows[1][0]), GrowFromEdge(rows[1][1], LEFT), FadeIn(rows[1][2]), run_time=self.rt(0.2, 0.5, 1.2))
+
+    def b_npv(self, s, dur):
+        p, res = s["params"], s["result"]
+        cfs, pvs = p["cashflows"], res["pvs"]
+        n = len(cfs)
+        head = fit(txt(f"Cash flows discounted at {finance.pct(p['rate'], 2)}", 20, C.MUTED)).move_to(UP * 3.0)
+        scale = 1.1 / (max(abs(c) for c in cfs) or 1)
+        base_y, w = -0.1, 3.8 / n
+        line = Line([-1.95, base_y, 0], [1.95, base_y, 0], color=C.MUTED, stroke_width=2)
+        ghosts, solids, years = VGroup(), VGroup(), VGroup()
+        for k, (cf, pv) in enumerate(zip(cfs, pvs)):
+            x = -1.9 + w * (k + 0.5)
+            for group, v, style in ((ghosts, cf, "ghost"), (solids, pv, "solid")):
+                h = max(abs(v) * scale, 0.02)
+                col = C.RED if v < 0 else (C.MUTED if style == "ghost" else C.ACCENT)
+                b = Rectangle(width=w * 0.62, height=h, fill_color=col, fill_opacity=0.25 if style == "ghost" else 1,
+                              stroke_color=col, stroke_width=2 if style == "ghost" else 0)
+                b.move_to([x, base_y + (h / 2 if v >= 0 else -h / 2), 0])
+                group.add(b)
+            years.add(txt(f"Y{k}", 15, C.MUTED).move_to([x, -1.42, 0]))
+        leg = fit(txt("outline = cash flow,  solid = value today", 16, C.MUTED)).move_to(DOWN * 1.85)
+        npv_col = C.ACCENT if res["npv"] >= 0 else C.RED
+        result = self._result("Net present value", finance.money(res["npv"]), npv_col, y=2.15)
+        irr = fit(txt(f"IRR: {finance.pct(res['irr'], 1)}", 20, C.FG, bold=True)) if res["irr"] is not None else VGroup()
+        irr.next_to(result, DOWN, buff=0.1)
+        self.play(FadeIn(head), FadeIn(line), FadeIn(years), FadeIn(leg), run_time=0.4)
+        self.play(LaggedStart(*[GrowFromEdge(b, DOWN if v >= 0 else UP) for b, v in zip(ghosts, cfs)], lag_ratio=0.2),
+                  run_time=self.rt(0.25, 0.8, 2.5))
+        self.play(LaggedStart(*[GrowFromEdge(b, DOWN if v >= 0 else UP) for b, v in zip(solids, pvs)], lag_ratio=0.2),
+                  run_time=self.rt(0.25, 0.8, 2.5))
+        self.play(FadeIn(result, scale=1.1), FadeIn(irr), run_time=0.4)
+
+    def b_bond(self, s, dur):
+        p, res = s["params"], s["result"]
+        F, c, y0, Y, fq = p["face"], p["coupon_rate"], p["ytm"], p["years"], p["freq"]
+        lo_y, hi_y = max(y0 - 0.04, 0.001), y0 + 0.04
+        price = lambda yy: finance.bond_price(F, c, yy, Y, fq)
+        p_hi, p_lo = price(lo_y), price(hi_y)
+        pad = (p_hi - p_lo) * 0.1
+        ax = self._plain_axes([lo_y, hi_y, 0.01], [p_lo - pad, p_hi + pad, (p_hi - p_lo) / 4], center=DOWN * 0.45,
+                              y_len=2.4)
+        curve = ax.plot(price, x_range=[lo_y, hi_y], color=C.ACCENT, stroke_width=5)
+        par_y = min(max(F, p_lo - pad), p_hi + pad)
+        par = DashedVMobject(Line(ax.c2p(lo_y, par_y), ax.c2p(hi_y, par_y), color=C.MUTED, stroke_width=2),
+                             num_dashes=24)
+        par_lbl = VGroup()   # the face value is named in the info line; a label on the chart can sit on the curve
+        x_lbls = VGroup(txt(finance.pct(lo_y, 1), 15, C.MUTED).next_to(ax.c2p(lo_y, p_lo - pad), DOWN, buff=0.1).align_to(ax, LEFT),
+                        txt("yield", 15, C.MUTED).next_to(ax.c2p((lo_y + hi_y) / 2, p_lo - pad), DOWN, buff=0.1),
+                        txt(finance.pct(hi_y, 1), 15, C.MUTED).next_to(ax.c2p(hi_y, p_lo - pad), DOWN, buff=0.1).align_to(ax, RIGHT))
+        info = fit(txt(f"{finance.pct(c, 2)} coupon, {Y} yrs, yield {finance.pct(y0, 2)}, dashed = face {short_money(F)}",
+                       17, C.MUTED)).next_to(ax, UP, buff=0.2)
+        dot = Dot(ax.c2p(y0, res["price"]), color=C.GOLD, radius=0.08)
+        result = self._result("Bond price", finance.money_cents(res["price"]), y=2.6)
+        dur_t = fit(txt(f"Modified duration: {res['mod_duration']:.2f}", 18, C.FG, bold=True)).next_to(result, DOWN, buff=0.1)
+        self.play(FadeIn(ax), FadeIn(x_lbls), FadeIn(info), FadeIn(par), FadeIn(par_lbl), run_time=0.4)
+        self.play(Create(curve), run_time=self.rt(0.35, 1.0, 3.0))
+        up_dot = Dot(ax.c2p(y0 + 0.01, res["price_up"]), color=C.RED, radius=0.07)
+        up_t = fit(txt(f"Yield +1 point: {finance.money_cents(res['price_up'])} "
+                       f"({finance.pct(res['price_change'], 1)})", 18, C.RED, bold=True)).next_to(dur_t, DOWN, buff=0.1)
+        self.play(FadeIn(dot, scale=2), FadeIn(result), run_time=0.4)
+        self.play(FadeIn(dur_t), run_time=0.3)
+        self.play(FadeIn(up_dot, scale=2), FadeIn(up_t), run_time=0.3)
+
+    def b_capm(self, s, dur):
+        p, res = s["params"], s["result"]
+        rf, b, rm, er = p["rf"], p["beta"], p["market_return"], res["expected_return"]
+        bmax = max(2.0, b + 0.4)
+        ys = [rf, rf + bmax * (rm - rf), er, 0]
+        lo, hi = min(ys), max(ys)
+        pad = (hi - lo) * 0.12 or 0.01
+        ax = self._plain_axes([0, bmax, 0.5], [lo - pad, hi + pad, (hi - lo + 2 * pad) / 4], center=DOWN * 0.45, y_len=2.4)
+        sml = Line(ax.c2p(0, rf), ax.c2p(bmax, rf + bmax * (rm - rf)), color=C.ACCENT, stroke_width=5)
+        mkt = Dot(ax.c2p(1, rm), color=C.BLUE, radius=0.07)
+        mkt_l = txt("market", 15, C.BLUE).next_to(mkt, DOWN + RIGHT, buff=0.05)
+        stock = Dot(ax.c2p(b, er), color=C.GOLD, radius=0.09)
+        x_lbls = VGroup(txt("beta 0", 15, C.MUTED).next_to(ax.c2p(0, lo - pad), DOWN, buff=0.1).align_to(ax, LEFT),
+                        txt(f"beta {bmax:g}", 15, C.MUTED).next_to(ax.c2p(bmax, lo - pad), DOWN, buff=0.1).align_to(ax, RIGHT))
+        eq = fit(MathTex(f"{rf * 100:g}\\% + {b:g} \\times ({rm * 100:g}\\% - {rf * 100:g}\\%)", font_size=40,
+                         color=C.FG)).next_to(ax, UP, buff=0.2)
+        result = self._result(f"Expected return, beta {b:g}", finance.pct(er, 2), y=2.55)
+        self.play(FadeIn(ax), FadeIn(x_lbls), Write(eq), run_time=self.rt(0.25, 0.6, 1.5))
+        self.play(Create(sml), FadeIn(mkt), FadeIn(mkt_l), run_time=self.rt(0.25, 0.6, 1.8))
+        self.play(FadeIn(stock, scale=2), FadeIn(result), run_time=0.4)
+
+    def b_portfolio(self, s, dur):
+        p, res = s["params"], s["result"]
+        args = (p["return_1"], p["return_2"], p["risk_1"], p["risk_2"], p["correlation"])
+        pts = [finance.portfolio_risk(*args, w / 50) for w in range(51)]
+        xs, ys = [sd for _, sd in pts], [r for r, _ in pts]
+        xlo, xhi = 0, max(xs) * 1.15
+        ylo, yhi = min(ys + [0]), max(ys) * 1.2 if max(ys) > 0 else 0.01
+        ax = self._plain_axes([xlo, xhi, xhi / 4], [ylo, yhi, (yhi - ylo) / 4], center=DOWN * 0.45, y_len=2.4)
+        curve = VGroup(*[Line(ax.c2p(xs[k], ys[k]), ax.c2p(xs[k + 1], ys[k + 1]), color=C.ACCENT, stroke_width=5)
+                         for k in range(50)])
+        a, b = ax.c2p(p["risk_1"], p["return_1"]), ax.c2p(p["risk_2"], p["return_2"])
+        straight = DashedVMobject(Line(b, a, color=C.MUTED, stroke_width=2), num_dashes=20)
+        dots = VGroup(Dot(a, color=C.BLUE, radius=0.07), Dot(b, color=C.BLUE, radius=0.07))
+        labels = VGroup(txt(p["label_1"], 15, C.BLUE).next_to(a, RIGHT, buff=0.08),
+                        txt(p["label_2"], 15, C.BLUE).next_to(b, RIGHT, buff=0.08))
+        me = Dot(ax.c2p(res["port_risk"], res["port_return"]), color=C.GOLD, radius=0.09)
+        x_lbls = VGroup(txt("risk 0", 15, C.MUTED).next_to(ax.c2p(0, ylo), DOWN, buff=0.1).align_to(ax, LEFT),
+                        txt(finance.pct(xhi, 0), 15, C.MUTED).next_to(ax.c2p(xhi, ylo), DOWN, buff=0.1).align_to(ax, RIGHT))
+        info = fit(txt(f"{finance.pct(p['weight_1'], 0)} {p['label_1']}, correlation {p['correlation']:g}", 18,
+                       C.MUTED)).next_to(ax, UP, buff=0.2)
+        result = self._result(f"Risk {finance.pct(res['port_risk'], 1)}, not {finance.pct(res['avg_risk'], 1)}",
+                              f"{finance.pct(res['port_return'], 2)} return", y=2.55)
+        self.play(FadeIn(ax), FadeIn(x_lbls), FadeIn(info), FadeIn(dots), FadeIn(labels), run_time=0.4)
+        self.play(Create(straight), run_time=self.rt(0.15, 0.4, 1.0))
+        self.play(Create(curve), run_time=self.rt(0.3, 0.8, 2.5))
+        self.play(FadeIn(me, scale=2), FadeIn(result), run_time=0.4)
+
+    def b_wacc(self, s, dur):
+        p, res = s["params"], s["result"]
+        rows = VGroup()
+        for label, weight, cost, col in (("Equity", res["equity_weight"], p["cost_equity"], C.BLUE),
+                                         ("Debt, after tax", res["debt_weight"], res["after_tax_debt"], C.ACCENT)):
+            lab = fit(txt(f"{label}: {finance.pct(weight, 0)} of funding", 20, C.FG, bold=True))
+            bar = Rectangle(width=max(3.6 * weight, 0.05), height=0.45, fill_color=col, fill_opacity=1, stroke_width=0)
+            val = fit(txt(f"costs {finance.pct(cost, 2)}", 22, col, bold=True))
+            rows.add(VGroup(lab, bar, val))
+        y = 1.5
+        for row in rows:
+            row[0].move_to([-1.9 + row[0].width / 2, y, 0])
+            row[1].move_to([-1.9 + row[1].width / 2, y - 0.45, 0])
+            row[2].next_to(row[1], DOWN, buff=0.1).align_to(row[1], LEFT)
+            y -= 1.45
+        note = fit(txt(f"debt {finance.pct(p['cost_debt'], 2)} x (1 - {finance.pct(p['tax_rate'], 0)} tax)", 17,
+                       C.MUTED)).move_to(DOWN * 1.55)
+        result = self._result("WACC", finance.pct(res["wacc"], 2), y=2.65)
+        self.play(*[FadeIn(r[0]) for r in rows], run_time=0.4)
+        self.play(*[GrowFromEdge(r[1], LEFT) for r in rows], *[FadeIn(r[2]) for r in rows], FadeIn(note),
+                  run_time=self.rt(0.3, 0.8, 2.5))
+        self.play(FadeIn(result, scale=1.1), run_time=0.4)
+
+    def b_ddm(self, s, dur):
+        p, res = s["params"], s["result"]
+        D1, r, g = res["next_dividend"], p["required_return"], p["growth_rate"]
+        eq = fit(MathTex(r"V_0 = \frac{D_1}{r - g} = \frac{" + f"{D1:.2f}" + "}{" + f"{r:g} - {g:g}" + "}",
+                         font_size=50, color=C.FG)).move_to(UP * 2.05)
+        result = fit(txt(finance.money_cents(res["value"]), 50, C.GOLD, bold=True)).next_to(eq, DOWN, buff=0.3)
+        cases = [(f"growth {finance.pct(g - 0.01, 2)}", res["value_low"]), (f"growth {finance.pct(g, 2)}", res["value"]),
+                 (f"growth {finance.pct(g + 0.01, 2)}", res["value_high"])]
+        cases = [(lab, v) for lab, v in cases if v is not None and v > 0]
+        top = max(v for _, v in cases)
+        rows = VGroup()
+        for lab, v in cases:
+            col = C.GOLD if v == res["value"] else C.BLUE
+            rows.add(VGroup(fit(txt(lab, 17, C.MUTED), 1.5),
+                            Rectangle(width=max(1.25 * v / top, 0.05), height=0.35, fill_color=col, fill_opacity=1,
+                                      stroke_width=0),
+                            txt(finance.money_cents(v), 19, col, bold=True)))
+        y = -0.05
+        for row in rows:
+            row[0].move_to([-1.95 + row[0].width / 2, y, 0])
+            row[1].move_to([-0.5 + row[1].width / 2, y, 0])
+            row[2].next_to(row[1], RIGHT, buff=0.1)
+            y -= 0.6
+        cap = fit(txt("small change in growth, big change in value", 16, C.MUTED)).next_to(rows, UP, buff=0.2)
+        self.play(Write(eq), run_time=self.rt(0.3, 0.8, 2.0))
+        self.play(FadeIn(result, scale=1.1), run_time=0.4)
+        self.play(FadeIn(cap), *[FadeIn(r[0]) for r in rows], *[GrowFromEdge(r[1], LEFT) for r in rows],
+                  *[FadeIn(r[2]) for r in rows], run_time=self.rt(0.3, 0.6, 2.0))
+
+    def b_option(self, s, dur):
+        p, res = s["params"], s["result"]
+        K, prem, kind, pos = p["strike"], p["premium"], p["kind"], p["position"]
+        lo, hi = K * 0.6, K * 1.4
+        prof = lambda S: finance.option_profit(kind, pos, K, prem, S)
+        vals = [prof(lo), prof(hi), prof(K)]
+        ylo, yhi = min(vals), max(vals)
+        pad = (yhi - ylo) * 0.12 or 1
+        ax = self._plain_axes([lo, hi, (hi - lo) / 4], [ylo - pad, yhi + pad, (yhi - ylo + 2 * pad) / 4],
+                              center=DOWN * 0.45, y_len=2.4)
+        zero = Line(ax.c2p(lo, 0), ax.c2p(hi, 0), color=C.MUTED, stroke_width=2)
+        path = VGroup(Line(ax.c2p(lo, prof(lo)), ax.c2p(K, prof(K)), color=C.ACCENT, stroke_width=5),
+                      Line(ax.c2p(K, prof(K)), ax.c2p(hi, prof(hi)), color=C.ACCENT, stroke_width=5))
+        be = Dot(ax.c2p(res["breakeven"], 0), color=C.GOLD, radius=0.08) if lo <= res["breakeven"] <= hi else VGroup()
+        x_lbls = VGroup(txt(short_money(lo), 15, C.MUTED).next_to(ax.c2p(lo, ylo - pad), DOWN, buff=0.1).align_to(ax, LEFT),
+                        txt("price at expiry", 15, C.MUTED).next_to(ax.c2p(K, ylo - pad), DOWN, buff=0.1),
+                        txt(short_money(hi), 15, C.MUTED).next_to(ax.c2p(hi, ylo - pad), DOWN, buff=0.1).align_to(ax, RIGHT))
+        info = fit(txt(f"{pos.title()} {kind}: strike {short_money(K)}, premium {short_money(prem)}", 18,
+                       C.MUTED)).next_to(ax, UP, buff=0.2)
+        result = self._result("Breakeven", short_money(res["breakeven"]), y=2.55)
+        self.play(FadeIn(ax), FadeIn(zero), FadeIn(x_lbls), FadeIn(info), run_time=0.4)
+        self.play(Create(path), run_time=self.rt(0.35, 1.0, 2.5), rate_func=linear)
+        self.play(FadeIn(be, scale=2), FadeIn(result), run_time=0.4)
 
     # ---------------- real data ----------------
     def _footer(self, src):

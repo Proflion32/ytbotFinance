@@ -1,11 +1,6 @@
 manim==0.22.0
-edge-tts>=7.0
 requests>=2.31
 numpy>=1.26
 google-api-python-client>=2.120
 google-auth>=2.28
 google-auth-oauthlib>=1.2
-# Fallback voice. Needs Python 3.10-3.12 and PyTorch; install CPU-only torch first:
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
-kokoro==0.9.4
-transformers>=4.40,<5   # the major version Kokoro 0.9.4 was built and tested against

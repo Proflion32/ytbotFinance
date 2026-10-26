@@ -34,7 +34,16 @@ SPECS = [
     {"type": "fred_chart", "series": "CPIAUCSL"},
     {"type": "sec_chart", "ticker": "XYZ", "metric": "net_income"},
     {"type": "company_compare", "tickers": ["AAPL", "WMT"], "metric": "net_margin"},
-    {"type": "outro", "text": "One money idea a day. Follow."},
+    {"type": "ear", "stated_rate": 0.12, "periods": 12},
+    {"type": "npv", "rate": 0.1, "cashflows": [-1000, 300, 400, 500]},
+    {"type": "bond", "face": 1000, "coupon_rate": 0.05, "ytm": 0.06, "years": 10, "freq": 2},
+    {"type": "capm", "rf": 0.03, "beta": 1.2, "market_return": 0.08},
+    {"type": "portfolio", "label_1": "Stocks", "return_1": 0.08, "risk_1": 0.2, "label_2": "Bonds", "return_2": 0.04,
+     "risk_2": 0.08, "correlation": -0.3, "weight_1": 0.6},
+    {"type": "wacc", "equity_value": 600, "debt_value": 400, "cost_equity": 0.12, "cost_debt": 0.06, "tax_rate": 0.25},
+    {"type": "ddm", "dividend": 1.5, "required_return": 0.09, "growth_rate": 0.085},
+    {"type": "option", "kind": "put", "position": "short", "strike": 50, "premium": 3},
+    {"type": "outro", "text": "One finance lesson a day. Follow."},
 ]
 
 

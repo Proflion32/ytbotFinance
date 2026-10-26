@@ -3,6 +3,7 @@
   python main.py                     # full run (needs all secrets)
   python main.py --dry-run           # everything except upload / history update
   python main.py --plan sample_plan.json --dry-run   # skip the LLM, render a saved plan
+  python main.py --once-a-day        # what the schedule runs: does nothing if today's video is already up
 """
 import argparse
 import datetime as dt
@@ -11,6 +12,7 @@ import math
 import shutil
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from bot import analytics, assemble, config, planner, scenes, tts
 
@@ -30,21 +32,21 @@ def shift_words(words, offset):
 
 
 def voice_all(scene_list, out):
-    """Voices every scene. If the main voice fails part-way, redo all scenes with the fallback
-    so a video never switches voices half-way through."""
-    engine = None
-    for _ in range(2):
-        voiced, used = [], set()
-        for i, s in enumerate(scene_list):
-            path = out / f"voice_{i:02d}.wav"
-            length, words, eng = tts.synthesize(s["narration"], path, s.get("tone", ""), engine)
-            voiced.append((path, length, words))
-            used.add(eng)
-        if len(used) == 1:
-            return voiced, used.pop()
-        print(f"[tts] mixed voices {used}; redoing every scene with Kokoro")
-        engine = "kokoro"
-    raise RuntimeError(f"could not voice the video with a single engine: {used}")
+    """Voices every scene with the one channel voice. Any failure stops the run: no video beats a video in a
+    different voice."""
+    voiced, used = [], set()
+    for i, s in enumerate(scene_list):
+        path = out / f"voice_{i:02d}.wav"
+        length, words, voice = tts.synthesize(s["narration"], path, s.get("tone", ""))
+        voiced.append((path, length, words))
+        used.add(voice)
+    if len(used) != 1:
+        raise RuntimeError(f"scenes came back in different voices: {used}")
+    return voiced, used.pop()
+
+
+def today():
+    return dt.datetime.now(ZoneInfo(config.TIMEZONE)).date().isoformat()
 
 
 def main():
@@ -52,6 +54,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="render only; no upload, no history write")
     ap.add_argument("--plan", help="use a saved plan JSON instead of calling the LLM")
     ap.add_argument("--skip-analytics", action="store_true")
+    ap.add_argument("--once-a-day", action="store_true",
+                    help="exit quietly if a video was already uploaded today (used by the scheduled runs)")
     args = ap.parse_args()
 
     out = config.OUT_DIR
@@ -61,6 +65,9 @@ def main():
     history = load_json(config.HISTORY_FILE, [])
     insights = load_json(config.INSIGHTS_FILE, {})
     catalog = load_json(config.CATALOG_FILE, {})
+    if args.once_a_day and not args.dry_run and any(h.get("date") == today() for h in history):
+        print(f"[skip] today's video ({today()}) is already up; nothing to do")
+        return
 
     # 1. learn from what's already out there
     if not args.skip_analytics and not args.dry_run and history:
@@ -78,22 +85,32 @@ def main():
             sys.exit(f"could not read plan {args.plan}")
         plan = planner.finalize(raw)
     else:
-        feedback, brief = "", None
-        for attempt in range(2):
+        # a rejected plan is rewritten once for the same lesson; if that fails too, the next lesson gets a turn
+        # (a lesson whose data source is down mustn't block the whole curriculum)
+        feedback, brief, failed = "", None, set()
+        for attempt in range(3):
             raw = planner.make_plan(catalog, history, insights, feedback=feedback, brief=brief)
             try:
                 plan = planner.finalize(raw, polish_script=True)  # fact-check + polish against the real numbers
                 break
             except planner.PlanError as e:
                 print(f"[plan] rejected ({e}); writing a new plan")
-                if attempt == 1:
+                if attempt == 2:
                     raise
-                feedback = str(e)
-                brief = {"category": raw["category"], "hook_style": raw["hook_style"], "mode": raw["selection_mode"]}
+                if attempt == 0:
+                    feedback, brief = str(e), raw["brief"]   # same lesson and hook, new script
+                else:
+                    failed.add(raw["lesson"])
+                    print(f"[plan] lesson '{raw['lesson']}' failed twice; moving on to the next lesson today")
+                    feedback, brief = "", planner.choose_brief(catalog, history, insights, skip=failed)
     print(f"[plan] {plan['title']}  ({plan.get('category')}, {plan.get('hook_style')}, {plan.get('selection_mode', 'manual')})")
 
     # 3. voice for every scene first
-    voiced, plan["voice"] = voice_all(plan["scenes"], out)
+    try:
+        voiced, plan["voice"] = voice_all(plan["scenes"], out)
+    except Exception as e:
+        sys.exit(f"[tts] the voice is unavailable ({e}). No video this run rather than a different voice; "
+                 "the afternoon retry will try again.")
 
     # 4. visuals, timed to each scene's narration
     all_words, clips, audios, t0 = [], [], [], 0.0
@@ -124,14 +141,17 @@ def main():
 
     if args.dry_run:
         return
+    if plan["voice"] != "orpheus":
+        sys.exit(f"[upload] refusing to upload a video voiced with '{plan['voice']}' (test voice); "
+                 "unset the TTS_ENGINE variable")
 
     # 6. upload + log
     from bot import youtube
     vid = youtube.upload(final, plan["title"], plan.get("description", ""), plan.get("tags", []))
     print(f"[upload] https://youtube.com/shorts/{vid} ({config.UPLOAD_PRIVACY})")
     history.append({
-        "date": dt.date.today().isoformat(), "video_id": vid, "title": plan["title"], "topic": plan.get("topic"),
-        "category": plan.get("category"), "hook_style": plan.get("hook_style"),
+        "date": today(), "video_id": vid, "title": plan["title"], "topic": plan.get("topic"),
+        "lesson": plan.get("lesson"), "category": plan.get("category"), "hook_style": plan.get("hook_style"),
         "primary_format": plan.get("primary_format"), "scene_types": plan.get("scene_types"),
         "uses_real_data": plan.get("uses_real_data"), "duration_s": round(t0, 1),
         "length_bucket": "under_40s" if t0 < 40 else "40_60s" if t0 < 60 else "over_60s",   # analytics learns what works

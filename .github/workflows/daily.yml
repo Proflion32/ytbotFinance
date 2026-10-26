@@ -2,12 +2,18 @@ name: daily-short
 
 on:
   schedule:
-        - cron: "0 9 * * *"   # 9am every day
-          timezone: "Asia/Singapore"
+    - cron: "0 9 * * *"    # 9am every day
+      timezone: "Asia/Singapore"
+    - cron: "0 15 * * *"   # 3pm retry: only makes a video if the 9am run didn't (failed, or GitHub skipped it)
+      timezone: "Asia/Singapore"
   workflow_dispatch:
     inputs:
       dry_run:
         description: "Render only, don't upload"
+        type: boolean
+        default: false
+      test_voice:
+        description: "Dry run with a robotic test voice (doesn't use up the daily Orpheus allowance)"
         type: boolean
         default: false
 
@@ -24,6 +30,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+        with:
+          # the latest commit when the job starts, so a retry run sees the history a morning run just saved
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v6
         with:
@@ -34,13 +43,10 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends ffmpeg libpango1.0-dev libcairo2-dev pkg-config \
-            texlive-latex-base texlive-latex-extra texlive-fonts-recommended dvisvgm fonts-inter
+            texlive-latex-base texlive-latex-extra texlive-fonts-recommended dvisvgm fonts-inter espeak-ng
 
       - name: Python packages
-        run: |
-          # CPU-only PyTorch for the Kokoro fallback voice (the default download is a multi-GB GPU build)
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt pytest
+        run: pip install -r requirements.txt pytest
 
       - name: Tests (a broken code change stops here instead of uploading a bad video)
         run: python -m pytest -q tests
@@ -48,6 +54,7 @@ jobs:
       - name: Make the Short
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_KEY_2: ${{ secrets.GROQ_API_KEY_2 }}   # optional backup key
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
@@ -57,10 +64,10 @@ jobs:
           UPLOAD_PRIVACY: ${{ vars.UPLOAD_PRIVACY || 'private' }}
           ORPHEUS_VOICE: ${{ vars.ORPHEUS_VOICE }}
           GROQ_MODEL: ${{ vars.GROQ_MODEL }}
-          TTS_ENGINE: ${{ vars.TTS_ENGINE }}
+          TTS_ENGINE: ${{ inputs.test_voice && 'espeak' || vars.TTS_ENGINE }}
           OUTRO_TEXT: ${{ vars.OUTRO_TEXT }}
           OUTRO_CTA: ${{ vars.OUTRO_CTA }}
-        run: python main.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python main.py ${{ (inputs.dry_run || inputs.test_voice) && '--dry-run' || '' }} ${{ github.event_name == 'schedule' && '--once-a-day' || '' }}
 
       - name: Keep the video as a downloadable artifact
         if: always()

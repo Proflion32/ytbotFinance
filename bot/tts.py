@@ -1,12 +1,9 @@
 """Voiceover per scene, with word timings for captions.
 
-Default:  Groq Orpheus (expressive, free plan) + Groq Whisper for word timings.
-Fallback: Kokoro, an open-source voice model that runs on the GitHub runner itself,
-          so it needs no outside service (Apache-2.0, fine for monetised channels).
-Optional: edge-tts (TTS_ENGINE=edge), espeak (offline testing).
+Groq Orpheus (expressive, free plan) speaks; Groq Whisper recovers word timings for the captions.
+There is no fallback voice: if Orpheus fails, the error stops the run so the channel never changes voice.
+espeak (TTS_ENGINE=espeak) is a robotic offline voice for local testing only.
 """
-import asyncio
-import functools
 import json
 import re
 import subprocess
@@ -16,12 +13,11 @@ from pathlib import Path
 
 import requests
 
-from . import config
+from . import config, keys
 
 GROQ = "https://api.groq.com/openai/v1"
 MAX_CHARS = 190            # Orpheus accepts up to 200 characters per request
 _last_call = [0.0]         # simple throttle for the free plan's 10 requests/minute
-KOKORO_RATE = 24000        # Kokoro outputs 24 kHz mono
 
 
 def duration(path: Path) -> float:
@@ -78,30 +74,42 @@ def _throttle():
     _last_call[0] = time.time()
 
 
+def _speak(spoken: str) -> bytes:
+    """One Orpheus request. Moves to the backup key if the current one is out of voice allowance or rejected;
+    the model and voice are identical on every key, so the channel sounds the same either way."""
+    attempt = 0
+    while attempt < 4:
+        key = keys.current("orpheus")   # raises once every key is used up
+        _throttle()
+        r = requests.post(f"{GROQ}/audio/speech", timeout=60, headers={"Authorization": f"Bearer {key}"},
+                          json={"model": config.ORPHEUS_MODEL, "voice": config.ORPHEUS_VOICE,
+                                "input": spoken[:200], "response_format": "wav"})
+        if r.ok:
+            return r.content
+        if r.status_code == 429:
+            wait = float(r.headers.get("retry-after", 15 * (attempt + 1)))
+            if wait > 90:  # this key's daily allowance is used up: next key, or stop rather than stall for hours
+                if keys.give_up("orpheus", key, f"daily limit, frees up in about {wait / 60:.0f} min"):
+                    continue
+                raise RuntimeError(f"Orpheus daily limit reached (it frees up in about {wait / 60:.0f} min)")
+            time.sleep(wait + 1)
+            attempt += 1
+            continue
+        # rejected key, or the Orpheus terms not accepted on that account: try the other key before giving up
+        if r.status_code in (401, 403) or "terms" in r.text.lower():
+            if keys.give_up("orpheus", key, f"{r.status_code}: {r.text[:120]}"):
+                continue
+        raise RuntimeError(f"Orpheus {r.status_code}: {r.text[:300]}")
+    raise RuntimeError("Orpheus rate-limited")
+
+
 def _orpheus(text: str, tone: str, out: Path) -> None:
     parts = []
     prefix = f"[{tone}] " if tone else ""
     for k, chunk in enumerate(_chunks(text, 200 - len(prefix))):
-        spoken = prefix + chunk
-        for attempt in range(4):
-            _throttle()
-            r = requests.post(f"{GROQ}/audio/speech", timeout=60,
-                              headers={"Authorization": f"Bearer {config.GROQ_API_KEY}"},
-                              json={"model": config.ORPHEUS_MODEL, "voice": config.ORPHEUS_VOICE,
-                                    "input": spoken[:200], "response_format": "wav"})
-            if r.status_code == 429:
-                wait = float(r.headers.get("retry-after", 15 * (attempt + 1)))
-                if wait > 90:  # daily allowance used up: don't stall the run, let the fallback take over
-                    raise RuntimeError(f"Orpheus daily limit reached (retry in {wait / 60:.0f} min)")
-                time.sleep(wait + 1)
-                continue
-            if not r.ok:
-                raise RuntimeError(f"Orpheus {r.status_code}: {r.text[:300]}")
-            break
-        else:
-            raise RuntimeError("Orpheus rate-limited")
+        audio = _speak(prefix + chunk)
         raw = out.with_name(f"{out.stem}_part{k:02d}_raw.wav")
-        raw.write_bytes(r.content)
+        raw.write_bytes(audio)
         # trim the silence each separate request adds, then leave a natural short pause between sentences
         p = out.with_name(f"{out.stem}_part{k:02d}.wav")
         trim = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.04,areverse,"
@@ -117,81 +125,23 @@ def _orpheus(text: str, tone: str, out: Path) -> None:
 
 
 def _whisper_words(audio: Path) -> list[dict]:
-    with open(audio, "rb") as f:
-        r = requests.post(f"{GROQ}/audio/transcriptions", timeout=120,
-                          headers={"Authorization": f"Bearer {config.GROQ_API_KEY}"},
-                          files={"file": (audio.name, f, "audio/wav")},
-                          data={"model": "whisper-large-v3-turbo", "response_format": "verbose_json",
-                                "timestamp_granularities[]": "word", "language": "en"})
+    while True:
+        key = keys.current("whisper")
+        with open(audio, "rb") as f:
+            r = requests.post(f"{GROQ}/audio/transcriptions", timeout=120, headers={"Authorization": f"Bearer {key}"},
+                              files={"file": (audio.name, f, "audio/wav")},
+                              data={"model": "whisper-large-v3-turbo", "response_format": "verbose_json",
+                                    "timestamp_granularities[]": "word", "language": "en"})
+        if r.status_code in (401, 429) and keys.give_up("whisper", key, f"{r.status_code}"):
+            continue
+        break
     r.raise_for_status()
     words = r.json().get("words") or []
     return [{"word": w["word"].strip(), "start": float(w["start"]), "end": float(w["end"])}
             for w in words if w.get("word", "").strip()]
 
 
-# ---------------- Kokoro (local) ----------------
-@functools.lru_cache(maxsize=1)
-def _kokoro_pipeline():
-    from kokoro import KPipeline  # heavy import (PyTorch); only loaded when actually needed
-    code = "b" if config.KOKORO_VOICE.startswith("b") else "a"   # bf_/bm_ voices are British
-    return KPipeline(lang_code=code, repo_id="hexgrad/Kokoro-82M", device="cpu")
-
-
-def _write_wav(samples, path: Path) -> None:
-    import numpy as np
-    pcm = (np.clip(np.asarray(samples, dtype="float32"), -1, 1) * 32767).astype("<i2")
-    with wave.open(str(path), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(KOKORO_RATE)
-        w.writeframes(pcm.tobytes())
-
-
-def _kokoro(text: str, out: Path) -> list[dict]:
-    """Returns word timings straight from the model, so captions stay in sync without Whisper."""
-    import numpy as np
-    pipe = _kokoro_pipeline()
-    audio, words, offset = [], [], 0.0
-    for result in pipe(text, voice=config.KOKORO_VOICE, speed=config.KOKORO_SPEED):
-        if result.audio is None:
-            continue
-        chunk = result.audio.detach().cpu().numpy() if hasattr(result.audio, "detach") else np.asarray(result.audio)
-        for t in result.tokens or []:
-            word = t.text.strip()
-            if not word:
-                continue
-            # keep every token, timed or not: '$', '.', '%' get joined to the right word in assemble.normalize_words
-            timed = t.start_ts is not None and t.end_ts is not None and re.search(r"\w", word)
-            words.append({"word": word, "start": offset + t.start_ts if timed else None,
-                          "end": offset + t.end_ts if timed else None})
-        audio.append(chunk)
-        offset += len(chunk) / KOKORO_RATE
-    if not audio:
-        raise RuntimeError("Kokoro produced no audio")
-    raw = out.with_name(out.stem + "_kokoro.wav")
-    _write_wav(np.concatenate(audio), raw)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-ar", "44100", "-ac", "2", str(out)],
-                   check=True)
-    if not any(w["start"] is not None for w in words):
-        return _estimate_words(text, duration(out))
-    return words
-
-
-# ---------------- edge-tts ----------------
-async def _edge(text: str, out: Path) -> list[dict]:
-    import edge_tts
-    words = []
-    com = edge_tts.Communicate(text, config.TTS_VOICE, rate=config.TTS_RATE, boundary="WordBoundary")
-    with open(out, "wb") as f:
-        async for chunk in com.stream():
-            if chunk["type"] == "audio":
-                f.write(chunk["data"])
-            elif chunk["type"] == "WordBoundary":
-                start = chunk["offset"] / 1e7
-                words.append({"word": chunk["text"], "start": start, "end": start + chunk["duration"] / 1e7})
-    return words
-
-
+# ---------------- espeak (offline testing only) ----------------
 def _espeak(text: str, out: Path) -> list[dict]:
     wav = out.with_name(out.stem + "_espeak.wav")
     subprocess.run(["espeak-ng", "-s", "165", "-w", str(wav), text], check=True)
@@ -205,8 +155,8 @@ LEAD_KEEP_S, TAIL_KEEP_S = 0.04, 0.08   # breath of silence kept around each sce
 
 
 def _trim_edges(path: Path, words: list[dict]) -> tuple[float, list[dict]]:
-    """Cuts the silence voices put before and after a clip (Kokoro adds ~0.4 s each side, which made ~1.3 s of
-    dead air between scenes) and moves the word timings to match. Returns (new length, words)."""
+    """Cuts the silence a voice leaves before and after a clip (it adds up to dead air between scenes) and moves
+    the word timings to match. Returns (new length, words)."""
     import numpy as np
     try:
         with wave.open(str(path), "rb") as w:
@@ -234,47 +184,24 @@ def _trim_edges(path: Path, words: list[dict]) -> tuple[float, list[dict]]:
     return (end - start) / rate, [{**x, "start": moved(x.get("start")), "end": moved(x.get("end"))} for x in words]
 
 
-def synthesize(text: str, out: Path, tone: str = "", engine: str | None = None) -> tuple[float, list[dict], str]:
-    """Writes `out` (.wav) and returns (seconds, word timings, engine actually used), with edge silence trimmed."""
-    length, words, used = _synthesize(text, out, tone, engine)
+def synthesize(text: str, out: Path, tone: str = "") -> tuple[float, list[dict], str]:
+    """Writes `out` (.wav) and returns (seconds, word timings, voice used), with edge silence trimmed."""
+    length, words, used = _synthesize(text, out, tone)
     length, words = _trim_edges(out, words)
     return length, words, used
 
 
-def _synthesize(text: str, out: Path, tone: str = "", engine: str | None = None) -> tuple[float, list[dict], str]:
+def _synthesize(text: str, out: Path, tone: str = "") -> tuple[float, list[dict], str]:
     text = re.sub(r"\[[^\]]*\]", "", text).strip()   # never speak stray tags
-    engine = engine or config.TTS_ENGINE
-    if engine == "orpheus":
-        try:
-            if not config.GROQ_API_KEY:
-                raise RuntimeError("GROQ_API_KEY not set")
-            _orpheus(text, tone, out)
-            try:
-                words = _whisper_words(out)
-            except Exception as e:
-                print(f"[tts] Whisper timings failed ({e}); estimating")
-                words = []
-            return duration(out), words or _estimate_words(text, duration(out)), "orpheus"
-        except Exception as e:
-            print(f"[tts] Orpheus failed ({e}); falling back to Kokoro")
-            engine = "kokoro"
-    if engine == "kokoro":
-        try:
-            words = _kokoro(text, out)
-            return duration(out), words, "kokoro"
-        except Exception as e:
-            raise RuntimeError(f"Kokoro fallback failed too: {e}") from e
-    if engine == "edge":
-        mp3 = out.with_suffix(".mp3")
-        for attempt in range(3):
-            try:
-                words = asyncio.run(_edge(text, mp3))
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3), "-ar", "44100", "-ac", "2",
-                                str(out)], check=True)
-                return duration(out), words, "edge"
-            except Exception as e:
-                print(f"[tts] edge-tts attempt {attempt + 1} failed: {e}")
-                time.sleep(3)
-        raise RuntimeError("all voice engines failed")
-    words = _espeak(text, out)
-    return duration(out), words, "espeak"
+    if config.TTS_ENGINE == "espeak":   # offline testing only; main.py never uploads this voice
+        words = _espeak(text, out)
+        return duration(out), words, "espeak"
+    if not keys.all_keys():
+        raise RuntimeError("GROQ_API_KEY not set")
+    _orpheus(text, tone, out)
+    try:
+        words = _whisper_words(out)
+    except Exception as e:
+        print(f"[tts] Whisper timings failed ({e}); estimating")
+        words = []
+    return duration(out), words or _estimate_words(text, duration(out)), "orpheus"

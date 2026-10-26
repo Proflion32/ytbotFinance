@@ -14,13 +14,13 @@ import time
 
 import requests
 
-from . import config
+from . import config, keys
 
 BASE = "https://api.groq.com/openai/v1"
 
 
-def _headers():
-    return {"Authorization": f"Bearer {config.GROQ_API_KEY}"}
+def _headers(key: str | None = None):
+    return {"Authorization": f"Bearer {key or keys.current('llm')}"}
 
 
 @functools.lru_cache(maxsize=1)
@@ -56,9 +56,19 @@ def _extract_json(text: str) -> dict:
         return json.loads(m.group(0))
 
 
+TPM_LIMIT = 7900   # free-plan tokens per minute, minus a margin
+
+
+def completion_budget(system: str, user: str) -> int:
+    """Reply tokens that keep prompt + reply under the per-minute limit (about 3.5 characters per token,
+    estimated on the safe side). A long retry prompt gets a smaller budget instead of being rejected outright."""
+    prompt = (len(system) + len(user)) / 3.5
+    return int(max(2000, min(4000, TPM_LIMIT - prompt)))
+
+
 def _body(model: str, system: str, user: str, temperature: float, effort: str) -> dict:
     body = {
-        "model": model, "temperature": temperature, "max_completion_tokens": 4000,
+        "model": model, "temperature": temperature, "max_completion_tokens": completion_budget(system, user),
         "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
     }
@@ -71,19 +81,24 @@ def _body(model: str, system: str, user: str, temperature: float, effort: str) -
 
 def chat_json(system: str, user: str, temperature: float = 0.8, attempts: int = 5,
               effort: str = "medium") -> dict:
-    if not config.GROQ_API_KEY:
+    if not keys.all_keys():
         raise RuntimeError("GROQ_API_KEY is not set")
     chain = _model_chain()
     last_err, k = None, 0
     for attempt in range(attempts):
         model = chain[min(k, len(chain) - 1)]
         try:
-            r = requests.post(f"{BASE}/chat/completions", headers=_headers(), timeout=180,
+            key = keys.current("llm")
+            r = requests.post(f"{BASE}/chat/completions", headers=_headers(key), timeout=180,
                               json=_body(model, system, user, temperature, effort))
             if r.status_code == 429:  # rate limit: wait as told, don't burn a model switch
                 wait = float(r.headers.get("retry-after", 20))
+                if wait > 90 and keys.give_up("llm", key, f"daily limit, frees up in about {wait / 60:.0f} min"):
+                    continue          # the backup key takes over straight away
                 print(f"[llm] rate-limited, waiting {wait:.0f}s")
                 time.sleep(min(wait + 1, 90))
+                continue
+            if r.status_code == 401 and keys.give_up("llm", key, "key rejected"):
                 continue
             if r.status_code in (400, 404) and "model" in r.text.lower():
                 raise RuntimeError(f"model problem: {r.text[:200]}")

@@ -21,6 +21,7 @@ CATALOG_FILE = DATA_DIR / "catalog.json"
 
 # --- LLM (Groq, OpenAI-compatible API) ---
 GROQ_API_KEY = _env("GROQ_API_KEY", "")
+GROQ_API_KEY_2 = _env("GROQ_API_KEY_2", "")   # optional backup, used only when the main key hits a daily limit
 GROQ_MODEL = _env("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_FALLBACK_MODEL = _env("GROQ_FALLBACK_MODEL", "qwen/qwen3.8-27b")  # preview model; auto-skipped if gone
 
@@ -30,24 +31,21 @@ FRED_API_KEY = _env("FRED_API_KEY", "")
 SEC_USER_AGENT = _env("SEC_USER_AGENT", "shorts-bot research contact@example.com")
 
 # --- Voice ---
-# "orpheus" (Groq, expressive, default) -> falls back to "kokoro" (local) automatically.
-# Also selectable: "kokoro", "edge", "espeak" (offline testing).
+# Every uploaded video uses Groq's Orpheus voice; there is deliberately no fallback voice, so the channel always
+# sounds the same. If Orpheus is unavailable the run stops without uploading (the afternoon retry tries again).
+# "espeak" is a robotic offline voice for local testing only; main.py refuses to upload anything voiced with it.
 TTS_ENGINE = _env("TTS_ENGINE", "orpheus")
 ORPHEUS_MODEL = _env("ORPHEUS_MODEL", "canopylabs/orpheus-v1-english")
 ORPHEUS_VOICE = _env("ORPHEUS_VOICE", "troy")   # try: troy, austin, daniel, hannah, diana, autumn
 ORPHEUS_MIN_GAP_S = float(_env("ORPHEUS_MIN_GAP_S", "6.5"))  # free plan: 10 requests/minute
 TONES = ["excited", "cheerful", "dramatic", "authoritatively", "serious", "warm", "curious"]
-# Kokoro fallback voice. am_michael / am_fenrir / am_puck are male US voices; af_heart (female)
-# is Kokoro's best-sounding voice; bm_george / bf_emma are British.
-KOKORO_VOICE = _env("KOKORO_VOICE", "am_michael")
-KOKORO_SPEED = float(_env("KOKORO_SPEED", "1.08"))
-# edge-tts, only used if you set TTS_ENGINE=edge
-TTS_VOICE = _env("TTS_VOICE", "en-US-AndrewMultilingualNeural")
-TTS_RATE = _env("TTS_RATE", "+8%")
+
+# --- Schedule ---
+TIMEZONE = _env("TIMEZONE", "Asia/Singapore")   # what "today" means for the one-video-a-day check
 
 # --- Channel sign-off (identical at the end of every video) ---
-OUTRO_TEXT = _env("OUTRO_TEXT", "One money idea a day. Follow.")
-OUTRO_CTA = _env("OUTRO_CTA", "Follow for one money idea a day.")
+OUTRO_TEXT = _env("OUTRO_TEXT", "One finance lesson a day. Follow.")
+OUTRO_CTA = _env("OUTRO_CTA", "Follow for one finance lesson a day.")
 
 # --- Video ---
 WIDTH, HEIGHT, FPS = 1080, 1920, 30

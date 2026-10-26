@@ -3,11 +3,20 @@ import datetime as dt
 import json
 import math
 import re
+import sys
 import types
 
 import pytest
 
-from bot import analytics, config, data_sources, finance, llm, planner
+from bot import analytics, config, data_sources, finance, keys, llm, planner
+
+
+@pytest.fixture(autouse=True)
+def _fresh_keys():
+    """Which Groq keys are used up is remembered for one run; every test starts like a fresh run."""
+    keys.reset()
+    yield
+    keys.reset()
 
 
 # ---------------- finance ----------------
@@ -97,7 +106,7 @@ def test_problems_flags_bad_structure():
         plan = {"title": "t", "topic": "t", "scenes": [{"type": "hook", "text": "h", "narration": "w " * (n_words - 20)},
                                                        {"type": "rule72", "rate": 0.07, "narration": "w " * 20}]}
         assert not any("too thin" in i or "runs too long" in i for i in planner._problems(plan))
-    too_long = {"title": "t", "topic": "t", "scenes": [{"type": "hook", "text": "h", "narration": "w " * 240},
+    too_long = {"title": "t", "topic": "t", "scenes": [{"type": "hook", "text": "h", "narration": "w " * 280},
                                                        {"type": "rule72", "rate": 0.07, "narration": "w"}]}
     assert any("runs too long" in i for i in planner._problems(too_long))
 
@@ -109,7 +118,7 @@ def test_fallback_point_drops_numbers_it_no_longer_has(monkeypatch):
                                  "narration": "Inflation matters. It was {latest} last month."},
                                 {"type": "outro", "text": "o", "narration": "Bye."}]))
     assert p["scenes"][1] == {"type": "point", "narration": "Inflation matters.", "text": "Real data", "title": "",
-                              "tone": ""}
+                              "tone": "", "fallback_from": "fred_chart", "fallback_reason": "offline"}
 
 
 def test_latex_sanity_check():
@@ -228,60 +237,33 @@ def test_orpheus_requests_respect_limit(monkeypatch, tmp_path):
     assert len(sent[0]) <= 200 and sent[0].startswith("[authoritatively] ")
 
 
-def test_video_never_mixes_voices(monkeypatch, tmp_path):
+def test_voice_failure_stops_the_run_instead_of_switching_voice(monkeypatch, tmp_path):
+    """The channel always sounds the same: no fallback voice, ever."""
     import main
     calls = []
 
-    def fake(text, path, tone, engine):
-        calls.append(engine)
-        used = engine or ("orpheus" if len(calls) < 3 else "edge")   # Orpheus dies on scene 3
-        return 1.0, [], used
+    def fake(text, path, tone):
+        calls.append(text)
+        if len(calls) == 3:
+            raise RuntimeError("Orpheus daily limit reached")
+        return 1.0, [], "orpheus"
 
     monkeypatch.setattr(main.tts, "synthesize", fake)
-    voiced, voice = main.voice_all([{"narration": "a"}] * 4, tmp_path)
-    assert voice == "kokoro" and calls == [None] * 4 + ["kokoro"] * 4
+    with pytest.raises(RuntimeError, match="daily limit"):
+        main.voice_all([{"narration": "a"}] * 4, tmp_path)
+    assert len(calls) == 3                                   # stopped at the failure, no second voice tried
+    calls.clear()
+    monkeypatch.setattr(main.tts, "synthesize", lambda text, path, tone: (1.0, [], "orpheus"))
+    assert main.voice_all([{"narration": "a"}] * 2, tmp_path)[1] == "orpheus"
 
 
-def test_kokoro_timings_offsets_and_punctuation(monkeypatch, tmp_path):
-    """Fake Kokoro pipeline shaped like kokoro 0.9.4's KPipeline results (two text chunks)."""
-    import numpy as np
-    from bot import tts
-
-    def tok(text, s, e):
-        return types.SimpleNamespace(text=text, start_ts=s, end_ts=e)
-
-    chunks = [
-        types.SimpleNamespace(audio=np.zeros(24000 * 2, dtype="float32"),
-                              tokens=[tok("Invest", 0.1, 0.5), tok("$", None, None), tok("1,000", 0.6, 1.0),
-                                      tok(".", None, None)]),
-        types.SimpleNamespace(audio=None, tokens=[]),
-        types.SimpleNamespace(audio=np.zeros(24000, dtype="float32"),
-                              tokens=[tok("Fast", 0.2, 0.6), tok("!", 0.6, 0.7)]),
-    ]
-    seen = {}
-
-    def pipe(text, voice, speed):
-        seen.update(voice=voice, speed=speed)
-        return iter(chunks)
-
-    tts._kokoro_pipeline.cache_clear()
-    monkeypatch.setattr(tts, "_kokoro_pipeline", lambda: pipe)
-    secs, words, engine = tts.synthesize("Invest $1,000. Fast!", tmp_path / "k.wav", "excited", "kokoro")
-    assert engine == "kokoro" and abs(secs - 3.0) < 0.05
-    from bot.assemble import normalize_words
-    assert normalize_words(words) == [{"word": "Invest", "start": 0.1, "end": 0.5},
-                                      {"word": "$1,000.", "start": 0.6, "end": 1.0},
-                                      {"word": "Fast!", "start": 2.2, "end": 2.6}]
-    assert seen == {"voice": config.KOKORO_VOICE, "speed": config.KOKORO_SPEED}
-
-
-def test_orpheus_failure_falls_back_to_kokoro(monkeypatch, tmp_path):
+def test_missing_key_is_an_error_not_a_different_voice(monkeypatch, tmp_path):
     from bot import tts
     monkeypatch.setattr(config, "GROQ_API_KEY", "")
-    monkeypatch.setattr(tts, "_kokoro", lambda text, out: (_ := out.write_bytes(b"")) and [] or
-                        [{"word": "hi", "start": 0, "end": 0.2}])
-    monkeypatch.setattr(tts, "duration", lambda p: 1.5)
-    assert tts.synthesize("hi", tmp_path / "x.wav", "", "orpheus")[2] == "kokoro"
+    monkeypatch.setattr(config, "TTS_ENGINE", "orpheus")
+    with pytest.raises(RuntimeError, match="GROQ_API_KEY"):
+        tts.synthesize("hi", tmp_path / "x.wav", "")
+    assert not hasattr(tts, "_kokoro") and not hasattr(tts, "_edge")
 
 
 def test_orpheus_daily_limit_fails_fast(monkeypatch, tmp_path):
@@ -324,11 +306,30 @@ def test_analytics_windows_lag_and_privacy(monkeypatch):
     assert calls == []                                         # cached in history, never re-queried
 
 
-def test_explore_exploit_prefers_winners_but_keeps_exploring():
+def test_explore_exploit_prefers_winning_hooks_but_keeps_exploring():
     cat = json.load(open(config.CATALOG_FILE))
-    ins = {"by_category": {"debt_and_loans": {"shrunk_score": 0.6}, "inflation_and_rates": {"shrunk_score": -0.4}}}
-    picks = [planner.choose_brief(cat, [], ins)["category"] for _ in range(2000)]
-    assert picks.count("debt_and_loans") > picks.count("investing_basics") > picks.count("inflation_and_rates") > 0
+    ins = {"by_hook_style": {"question": {"shrunk_score": 0.6}, "myth_bust": {"shrunk_score": -0.4}}}
+    picks = [planner.choose_brief(cat, [], ins)["hook_style"] for _ in range(2000)]
+    assert picks.count("question") > picks.count("what_if") > picks.count("myth_bust") > 0
+
+
+def test_curriculum_runs_in_order_with_parts_back_to_back():
+    cat = json.load(open(config.CATALOG_FILE))
+    ids = [l["id"] for l in cat["lessons"]]
+    assert len(ids) == len(set(ids)) and all(l["area"] in cat["areas"] for l in cat["lessons"])
+    assert all(l["after"] in ids for l in cat["lessons"] if l.get("after"))
+    history = []
+    for _ in range(len(ids)):
+        lesson, n = planner.next_lesson(cat, history)
+        history.append({"lesson": lesson["id"], "category": lesson["area"], "topic": lesson["title"]})
+    order = [h["lesson"] for h in history]
+    assert sorted(order) == sorted(ids)                          # every lesson once, before any repeats
+    assert order[0] == "tvm-fv" and order[1] == "econ-inflation"  # areas take turns, in curriculum order
+    for l in cat["lessons"]:
+        if l.get("after"):                                       # part 2 straight after part 1
+            assert order.index(l["id"]) == order.index(l["after"]) + 1
+    lesson, n = planner.next_lesson(cat, history)
+    assert n == 1 and not lesson.get("after")                    # then round two, with fresh examples
 
 
 # ---------------- spoken-script quality ----------------
@@ -468,10 +469,11 @@ def test_rejected_plan_feedback_reaches_the_next_draft(monkeypatch):
         return {"topic": "x", "title": "x", "scenes": []}
 
     monkeypatch.setattr(llm, "chat_json", chat)
-    brief = {"category": "company_financials", "hook_style": "myth_bust", "mode": "retry"}
+    brief = {"category": "fsa", "lesson": "fsa-net-margin", "hook_style": "myth_bust", "mode": "retry"}
     plan = planner.make_plan(cat, [], {}, feedback="the numbers contradict the premise", brief=brief)
     assert "rejected: the numbers contradict the premise" in prompts[0]
-    assert plan["category"] == "company_financials" and plan["hook_style"] == "myth_bust"
+    assert "Lesson: Net profit margin" in prompts[0]
+    assert plan["category"] == "fsa" and plan["hook_style"] == "myth_bust" and plan["lesson"] == "fsa-net-margin"
 
 
 def test_fact_checker_sees_what_charts_show(monkeypatch):
@@ -577,9 +579,10 @@ def test_present_value():
     assert p["scenes"][1]["narration"] == "10,000 dollars in 10 years is worth 4,632 dollars today, 54 percent less."
 
 
-def test_catalog_is_finance_only():
+def test_every_lesson_names_scene_types_that_exist():
     cat = json.load(open(config.CATALOG_FILE))
-    assert "accounting_concepts" not in cat["categories"]
+    for l in cat["lessons"]:
+        assert any(t in l["teach"] for t in planner.DEMO_TYPES), l["id"]   # each lesson can show numbers
 
 
 # ---------------- run #4 regressions: figures from memory, no year, "13 dollar billion" ----------------
@@ -777,7 +780,7 @@ def test_one_scene_cannot_carry_a_long_monologue():
 
 
 def test_kokoro_words_survive_the_whole_caption_path(tmp_path):
-    """Regression for run #8: untimed Kokoro tokens crashed main.py when shifted to their place in the video."""
+    """Regression for run #8: untimed tokens (punctuation with no timing) crashed main.py when shifted."""
     import main
     from bot import assemble
     kokoro_words = [{"word": "Invest", "start": 0.1, "end": 0.5}, {"word": "$", "start": None, "end": None},
@@ -805,7 +808,7 @@ def test_captions_always_fit_on_one_line(tmp_path):
 
 
 def test_edge_silence_is_trimmed_and_timings_follow(tmp_path):
-    """Regression for run #9: Kokoro's ~0.4 s of silence at each end gave ~1.3 s of dead air between scenes."""
+    """Regression for run #9: ~0.4 s of silence at each end of a clip gave ~1.3 s of dead air between scenes."""
     import wave
     import numpy as np
     from bot import tts
@@ -863,3 +866,187 @@ def test_calculator_with_unusable_inputs_is_sent_back():
     assert any("scene 2 (real_return) has unusable inputs" in i for i in issues)
     plan["scenes"][1]["inflation"] = 0.03
     assert not any("unusable inputs" in i for i in planner._problems(plan))
+
+
+# ---------------- exam-level calculators ----------------
+def test_exam_calculators_match_textbook_answers():
+    b = finance.bond(1000, 0.05, 0.06, 10)
+    assert round(b["price"], 2) == 926.40 and b["status"] == "a discount"
+    assert round(finance.bond(1000, 0.06, 0.08, 5, 2)["price"], 2) == 918.89          # semiannual
+    assert round(finance.bond(1000, 0.10, 0.10, 3)["mac_duration"], 4) == 2.7355      # par bond, Macaulay
+    assert finance.bond(1000, 0.08, 0.06, 5)["status"] == "a premium"
+    n = finance.npv(0.10, [-1000, 300, 400, 500])
+    assert round(n["npv"], 2) == -21.04 and abs(finance.npv(n["irr"], [-1000, 300, 400, 500])["npv"]) < 1e-6
+    assert finance.npv(0.1, [-100, -10, -5])["irr"] is None
+    assert abs(finance.capm(0.03, 1.2, 0.08)["expected_return"] - 0.09) < 1e-12
+    assert abs(finance.wacc(600, 400, 0.12, 0.06, 0.25)["wacc"] - 0.09) < 1e-12
+    assert round(finance.ddm(2, 0.10, 0.04)["value"], 2) == 34.67
+    assert round(finance.ear(0.12, 12)["ear"], 6) == 0.126825
+    p = finance.portfolio(0.08, 0.12, 0.2, 0.3, 0.0, 0.5)
+    assert round(p["port_risk"], 5) == 0.18028 and abs(p["port_return"] - 0.10) < 1e-12
+    assert finance.portfolio(0.08, 0.12, 0.2, 0.3, 1.0, 0.5)["risk_saved"] < 1e-12     # no benefit at correlation 1
+    assert finance.option("call", "long", 100, 5, 120) == {"breakeven": 105, "max_loss": 5, "max_gain": None,
+                                                           "profit_at": 15}
+    assert finance.option("put", "short", 100, 5) == {"breakeven": 95, "max_loss": 95, "max_gain": 5}
+
+
+EXAM_SCENES = [
+    {"type": "ear", "stated_rate": 0.12, "periods": 12},
+    {"type": "npv", "rate": 0.1, "cashflows": [-1000, 300, 400, 500]},
+    {"type": "bond", "face": 1000, "coupon_rate": 0.05, "ytm": 0.06, "years": 10},
+    {"type": "capm", "rf": 0.03, "beta": 1.2, "market_return": 0.08},
+    {"type": "portfolio", "label_1": "Stocks", "return_1": 0.08, "risk_1": 0.2, "label_2": "Bonds", "return_2": 0.04,
+     "risk_2": 0.08, "correlation": 0.2, "weight_1": 0.6},
+    {"type": "wacc", "equity_value": 600, "debt_value": 400, "cost_equity": 0.12, "cost_debt": 0.06, "tax_rate": 0.25},
+    {"type": "ddm", "dividend": 2, "required_return": 0.1, "growth_rate": 0.04},
+    {"type": "option", "kind": "call", "position": "long", "strike": 100, "premium": 5, "price_at": 120},
+]
+
+
+def test_exam_calculators_offer_exactly_the_placeholders_the_prompt_promises():
+    for spec in EXAM_SCENES:
+        s = planner.enrich_scene({**spec, "narration": "x"})
+        assert s["type"] == spec["type"]
+        assert set(s["values"]) <= planner.CALC_PLACEHOLDERS[spec["type"]], spec["type"]
+        assert set(s["values"]) | {"value_low", "value_high", "irr", "price_at", "profit_at"} >= \
+            planner.CALC_PLACEHOLDERS[spec["type"]], spec["type"]
+
+
+def test_exam_calculator_inputs_may_be_typed_but_results_may_not():
+    allowed = planner._allowed_numbers(EXAM_SCENES)
+    ok = "Say the coupon is 5 percent, the yield 6 percent, beta 1.2, a 60 percent weight so 40 percent in bonds."
+    assert planner._unjustified(ok, allowed) == []
+    assert planner._unjustified("so the bond is worth $926.40", allowed) == ["$926.40"]
+
+
+def test_bad_exam_inputs_are_sent_back():
+    bad = [{"type": "ddm", "dividend": 2, "required_return": 0.04, "growth_rate": 0.05},   # g above r
+           {"type": "npv", "rate": 0.1, "cashflows": [1000, 300]},                         # no outlay
+           {"type": "option", "kind": "swap", "strike": 100, "premium": 5},
+           {"type": "bond", "coupon_rate": 0.05, "ytm": "{latest}", "years": 10}]
+    issues = planner._input_problems(bad)
+    assert len(issues) == 4 and all("unusable inputs" in i for i in issues)
+
+
+# ---------------- run log regressions (Oct 26): text-only video, stuck lessons, one video a day ----------------
+def test_a_video_whose_charts_all_failed_is_rewritten_not_published(monkeypatch):
+    def down(company, metric):
+        raise RuntimeError("SEC returned 403")
+    monkeypatch.setattr(data_sources, "sec_compare", down)
+    plan = _plan([{"type": "hook", "text": "h", "narration": "word " * 20},
+                  {"type": "company_compare", "tickers": ["AAPL", "WMT"], "metric": "net_margin",
+                   "narration": "word " * 20},
+                  {"type": "point", "text": "p", "narration": "word " * 20},
+                  {"type": "outro", "narration": "word " * 10}])
+    with pytest.raises(planner.PlanError, match="text only: company_compare failed .*403"):
+        planner.finalize(plan)
+
+
+def test_a_lesson_that_keeps_failing_gives_the_next_one_a_turn():
+    cat = json.load(open(config.CATALOG_FILE))
+    first, _ = planner.next_lesson(cat, [])
+    other, _ = planner.next_lesson(cat, [], skip={first["id"]})
+    assert first["id"] == "tvm-fv" and other["id"] != first["id"]
+    hist = [{"lesson": "cb-npv", "category": "corporate"}]       # part 1 done: part 2 is due
+    assert planner.next_lesson(cat, hist)[0]["id"] == "cb-irr"
+    assert planner.next_lesson(cat, hist, skip={"cb-irr"})[0]["id"] != "cb-irr"
+
+
+def test_old_history_without_lessons_still_works():
+    cat = json.load(open(config.CATALOG_FILE))
+    old = [{"date": "2026-10-25", "video_id": "a", "title": "How Much Interest a $300k Mortgage Really Costs #Shorts",
+            "topic": "mortgages", "category": "debt_and_loans", "hook_style": "surprising_number"}]
+    assert planner.next_lesson(cat, old)[0]["id"] == "tvm-fv"
+    assert planner.choose_brief(cat, old, {})["lesson"] == "tvm-fv"
+
+
+def test_scheduled_retry_does_nothing_once_todays_video_is_up(monkeypatch, tmp_path, capsys):
+    import main
+    hist = tmp_path / "history.json"
+    hist.write_text(json.dumps([{"date": main.today(), "video_id": "x", "title": "t"}]))
+    monkeypatch.setattr(config, "HISTORY_FILE", hist)
+    monkeypatch.setattr(config, "OUT_DIR", tmp_path / "out")
+    monkeypatch.setattr(main.planner, "make_plan", lambda *a, **k: pytest.fail("should not plan"))
+    monkeypatch.setattr(sys, "argv", ["main.py", "--once-a-day"])
+    main.main()
+    assert "already up" in capsys.readouterr().out
+
+
+# ---------------- backup Groq key ----------------
+def _two_keys(monkeypatch):
+    monkeypatch.setattr(config, "GROQ_API_KEY", "k1")
+    monkeypatch.setattr(config, "GROQ_API_KEY_2", "k2")
+    monkeypatch.setattr(config, "ORPHEUS_MIN_GAP_S", 0)
+
+
+def test_voice_moves_to_the_backup_key_and_stays_on_it(monkeypatch):
+    from bot import tts
+    _two_keys(monkeypatch)
+    used = []
+
+    def post(url, headers, json, timeout):
+        used.append(headers["Authorization"][-2:])
+        return _Resp(429, headers={"retry-after": "3600"}) if used[-1] == "k1" else \
+            types.SimpleNamespace(ok=True, status_code=200, content=b"RIFF", text="")
+
+    monkeypatch.setattr(tts.requests, "post", post)
+    assert tts._speak("[excited] Hello.") == b"RIFF" and tts._speak("Again.") == b"RIFF"
+    assert used == ["k1", "k2", "k2"]                 # same model and voice, so the channel sounds the same
+
+
+def test_both_keys_used_up_stops_the_run(monkeypatch):
+    from bot import tts
+    _two_keys(monkeypatch)
+    monkeypatch.setattr(tts.time, "sleep", lambda s: None)
+    monkeypatch.setattr(tts.requests, "post", lambda *a, **k: _Resp(429, headers={"retry-after": "3600"}))
+    with pytest.raises(RuntimeError, match="daily limit"):
+        tts._speak("Hello.")
+
+
+def test_backup_key_without_orpheus_terms_is_skipped(monkeypatch):
+    from bot import tts
+    _two_keys(monkeypatch)
+    calls = []
+
+    def post(url, headers, json, timeout):
+        calls.append(headers["Authorization"][-2:])
+        if calls[-1] == "k1":
+            return _Resp(429, headers={"retry-after": "3600"})
+        return _Resp(400, {"error": "The model requires terms acceptance"})
+
+    monkeypatch.setattr(tts.requests, "post", post)
+    with pytest.raises(RuntimeError, match="terms acceptance"):    # the log says exactly what to fix
+        tts._speak("Hello.")
+    assert calls == ["k1", "k2"]
+
+
+def test_script_writer_and_captions_use_the_backup_key_too(monkeypatch, tmp_path):
+    from bot import tts
+    _two_keys(monkeypatch)
+    monkeypatch.setattr(llm, "_model_chain", lambda: ["openai/gpt-oss-120b"])
+    seen = []
+
+    def post(url, headers=None, json=None, timeout=None, files=None, data=None):
+        seen.append((url.rsplit("/", 1)[-1], headers["Authorization"][-2:]))
+        if headers["Authorization"].endswith("k1"):
+            return _Resp(429, headers={"retry-after": "7200"})
+        if url.endswith("transcriptions"):
+            return _Resp(200, {"words": [{"word": "hi", "start": 0.1, "end": 0.4}]})
+        return _Resp(200, {"choices": [{"finish_reason": "stop", "message": {"content": '{"ok": 1}'}}]})
+
+    monkeypatch.setattr(llm.requests, "post", post)
+    monkeypatch.setattr(tts.requests, "post", post)
+    assert llm.chat_json("s", "u") == {"ok": 1}
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"x")
+    assert tts._whisper_words(audio) == [{"word": "hi", "start": 0.1, "end": 0.4}]
+    assert seen == [("completions", "k1"), ("completions", "k2"), ("transcriptions", "k1"), ("transcriptions", "k2")]
+
+
+def test_one_key_still_works_on_its_own(monkeypatch):
+    monkeypatch.setattr(config, "GROQ_API_KEY", "k1")
+    monkeypatch.setattr(config, "GROQ_API_KEY_2", "")
+    assert keys.all_keys() == ["k1"] and keys.current("orpheus") == "k1"
+    assert keys.give_up("orpheus", "k1", "test") is False
+    monkeypatch.setattr(config, "GROQ_API_KEY_2", "k1")             # same key twice counts once
+    assert keys.all_keys() == ["k1"]
