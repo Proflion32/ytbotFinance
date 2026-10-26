@@ -2,7 +2,7 @@
 
 Makes and uploads one finance-explainer YouTube Short a day, then learns from how past Shorts performed.
 
-Each run (GitHub Actions, daily at 9:17am Singapore time):
+Each run (GitHub Actions, daily at 9am Singapore time):
 
 1. **Learn**: for every public Short, measures its first 4 days (views, average % viewed, likes, comments, shares, subs gained) once that window is complete, scores it against the rest of the channel, and writes `data/insights.json` (which categories, hook styles and visual formats work). Using the same window for every video stops older videos looking better just because they've been up longer.
 2. **Choose**: picks a category and hook style. About 75% of the time it leans toward what performs; about 25% it tries something under-tested so it keeps learning. Until 4 videos have been measured it simply rotates evenly.
