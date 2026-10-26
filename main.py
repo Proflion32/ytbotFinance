@@ -25,8 +25,8 @@ def load_json(path, default):
 
 
 def shift_words(words, offset):
-    """Moves one scene's word timings to its place in the whole video. Kokoro returns punctuation like '$'
-    without timings (None); those stay None and get attached to a neighbouring word by the caption code."""
+    """Moves one scene's word timings to its place in the whole video. Tokens without timings (None) stay None
+    and get attached to a neighbouring word by the caption code."""
     return [{**w, "start": None if w.get("start") is None else w["start"] + offset,
              "end": None if w.get("end") is None else w["end"] + offset} for w in words]
 

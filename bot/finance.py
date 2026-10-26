@@ -53,8 +53,10 @@ def years_str(y: float) -> str:
 
 
 # ---------- calculators ----------
-def growth_value(principal, rate, years_elapsed, monthly=0.0, n=12):
-    """Future value with monthly compounding plus end-of-month contributions."""
+def growth_value(principal, rate, years_elapsed, monthly=0.0, n=None):
+    """Future value. A lump sum compounds once a year, so it matches FV = PV(1 + r)^n exactly; with monthly
+    contributions it compounds monthly, with the contributions at the end of each month."""
+    n = n or (12 if monthly else 1)
     t = max(years_elapsed, 0.0)
     if rate == 0:
         return principal + monthly * 12 * t
@@ -65,7 +67,7 @@ def growth_value(principal, rate, years_elapsed, monthly=0.0, n=12):
     return fv_p + fv_c
 
 
-def growth(principal, rate, years, monthly=0.0, n=12):
+def growth(principal, rate, years, monthly=0.0, n=None):
     final = growth_value(principal, rate, years, monthly, n)
     contributed = principal + monthly * 12 * years
     return {"final": final, "contributed": contributed, "earned": final - contributed,

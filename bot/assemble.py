@@ -121,7 +121,7 @@ def final_render(video_list: Path, audio_list: Path, captions: Path, out: Path, 
            "-f", "concat", "-safe", "0", "-i", str(video_list),
            "-f", "concat", "-safe", "0", "-i", str(audio_list)]
     subs = f"subtitles={captions.as_posix()}"
-    # voice levelled to YouTube's ~-14 LUFS so Orpheus and edge-tts fallback days sound the same
+    # voice levelled to YouTube's ~-14 LUFS so every video sounds equally loud
     voice = "[1:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100"
     if music:
         cmd += ["-stream_loop", "-1", "-i", str(random.choice(music))]

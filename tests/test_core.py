@@ -779,13 +779,13 @@ def test_one_scene_cannot_carry_a_long_monologue():
     assert any("scene 2 has 60 words" in i for i in planner._problems(plan))
 
 
-def test_kokoro_words_survive_the_whole_caption_path(tmp_path):
+def test_untimed_words_survive_the_whole_caption_path(tmp_path):
     """Regression for run #8: untimed tokens (punctuation with no timing) crashed main.py when shifted."""
     import main
     from bot import assemble
-    kokoro_words = [{"word": "Invest", "start": 0.1, "end": 0.5}, {"word": "$", "start": None, "end": None},
+    words = [{"word": "Invest", "start": 0.1, "end": 0.5}, {"word": "$", "start": None, "end": None},
                     {"word": "1,000", "start": 0.6, "end": 1.0}, {"word": ".", "start": None, "end": None}]
-    shifted = main.shift_words(kokoro_words, 10.0)
+    shifted = main.shift_words(words, 10.0)
     assert shifted[0] == {"word": "Invest", "start": 10.1, "end": 10.5} and shifted[1]["start"] is None
     captions = tmp_path / "c.ass"
     assemble.write_captions(shifted, captions)
@@ -1050,3 +1050,65 @@ def test_one_key_still_works_on_its_own(monkeypatch):
     assert keys.give_up("orpheus", "k1", "test") is False
     monkeypatch.setattr(config, "GROQ_API_KEY_2", "k1")             # same key twice counts once
     assert keys.all_keys() == ["k1"]
+
+
+# ---------------- short #17 regressions ----------------
+def test_only_the_starred_letter_is_gold():
+    from bot import scenes
+    m = scenes.highlight_markup("The exponent *n* drives growth exponentially.", 16)
+    assert m.count("<span") == 1 and ">n</span>" in m and "exponent" in m.replace("\n", " ")
+    assert scenes.highlight_markup("Profit & *cash* <differ>", 30).startswith("Profit &amp; <span")
+
+
+def test_lump_sum_growth_matches_the_fv_formula():
+    assert round(finance.growth(1000, 0.06, 20)["final"], 2) == round(1000 * 1.06 ** 20, 2) == 3207.14
+    i = 0.07 / 12
+    assert abs(finance.growth(0, 0.07, 40, 300)["final"] - 300 * ((1 + i) ** 480 - 1) / i) < 1e-6   # monthly stays monthly
+
+
+def test_data_reveal_hook_only_for_lessons_with_data():
+    cat = json.load(open(config.CATALOG_FILE))
+    hooks = {planner.choose_brief(cat, [], {})["hook_style"] for _ in range(300)}       # first lesson: future value
+    assert "real_data_reveal" not in hooks
+    hist = [{"lesson": "tvm-fv", "category": "quant"}]                                 # next: inflation, uses FRED
+    assert "real_data_reveal" in {planner.choose_brief(cat, hist, {})["hook_style"] for _ in range(300)}
+
+
+def test_a_lesson_with_new_calculators_goes_through_the_whole_script_pipeline(monkeypatch):
+    """Draft -> checks -> fact-check (with the real computed numbers) -> finished plan, for an exam-level lesson."""
+    cat = json.load(open(config.CATALOG_FILE))
+    draft = {"topic": "Bond pricing", "title": "Bond pricing, part 1: why this bond costs {price}",
+             "description": "Price is the present value of the cash flows.", "tags": ["bonds", "fixed income"],
+             "scenes": [
+                 {"type": "hook", "tone": "excited", "text": "What is this *bond* worth?",
+                  "narration": "A bond pays you coupons and then its face value. So what should you pay for it today?"},
+                 {"type": "equation", "tone": "authoritatively", "latex": r"P = \sum \frac{C}{(1+y)^t} + \frac{F}{(1+y)^n}",
+                  "legend": [["C", "coupon"], ["y", "yield"], ["F", "face value"]],
+                  "narration": "The price is the sum of each coupon divided by one plus the yield to the power of t, "
+                               "plus the face value discounted the same way."},
+                 {"type": "bond", "tone": "dramatic", "face": 1000, "coupon_rate": 0.05, "ytm": 0.06, "years": 10,
+                  "narration": "Take a 10 year bond with a 5 percent coupon priced at a 6 percent yield. "
+                               "It's worth {price}, so it trades at {status}."},
+                 {"type": "npv", "tone": "cheerful", "rate": 0.06, "cashflows": [-900, 50, 50, 1050],
+                  "narration": "Same idea as a project: discount every cash flow at 6 percent and the NPV is {npv}."},
+                 {"type": "point", "tone": "serious", "text": "Coupon rate is not the yield",
+                  "narration": "The exam trap is mixing up the coupon rate with the yield to maturity."},
+                 {"type": "outro", "tone": "cheerful", "narration": "Price is the present value of every cash flow. Part 2 covers premiums and discounts."}]}
+
+    def chat(system, user, **k):
+        if system.startswith("You are the script editor and fact-checker"):
+            heard = json.loads(user)["scenes"]
+            return {"verdict": "ok", "problems": [], "narration": [s["draft_narration"] for s in heard]}
+        return draft
+
+    monkeypatch.setattr(llm, "chat_json", chat)
+    raw = planner.make_plan(cat, [], {}, brief={"category": "fixed_income", "lesson": "fi-pricing",
+                                                 "hook_style": "question", "mode": "test"})
+    plan = planner.finalize(raw, polish_script=True)
+    said = " ".join(s["narration"] for s in plan["scenes"])
+    assert "926 dollars and 40 cents" in said and "a discount" in said and "73 dollars and 27 cents" in said
+    assert plan["scenes"][-1]["narration"] == ("Price is the present value of every cash flow. Part 2 covers premiums "
+                                               "and discounts. " + config.OUTRO_CTA)          # series line kept
+    assert plan["title"].startswith("Bond pricing, part 1: why this bond costs $926.40")
+    assert [s["tone"] for s in plan["scenes"]][4] == "professionally"                         # 'serious' mapped
+    assert plan["review"]["verdict"] == "ok" and plan["lesson"] == "fi-pricing"

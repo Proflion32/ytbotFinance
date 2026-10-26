@@ -10,13 +10,14 @@ from . import config, data_sources, finance, llm
 SCENE_SPEC = """
 Every scene also gets "tone": how the narrator should sound, one of %TONES%.
 Sound like an energetic, curious human host: the hook is usually "excited", reveals of a big number "excited" or "dramatic",
-explanations "cheerful" or "authoritatively", warnings about costly mistakes "serious". Vary it; don't use one tone throughout.
+explanations "cheerful", "friendly" or "authoritatively", exam traps "professionally". Vary it; don't use one tone throughout.
 
 Scene types (use the scenes the idea needs, at most 10; every scene needs "type", "tone" and "narration"; optional short "title" shown on screen, max 4 words):
 - "hook": {"text": "<= 9 words shown big; wrap 1-2 key words in *asterisks* to colour them"}
 - "point": {"text": "<= 12 words key takeaway; *asterisks* to colour words"}
 - "equation": {"latex": "valid LaTeX math, no $ signs; write words and multi-letter names with \\text{}, e.g. r_{\\text{real}}, \\text{EPS}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
 - "growth": {"principal": number, "rate": decimal e.g. 0.07, "years": int 1-60, "monthly": number (0 if none)}
+     (a lump sum compounds annually, matching FV = PV(1 + r)^n; with monthly contributions it compounds monthly)
      placeholders: {final} {contributed} {earned} {multiple}
      (all calculator inputs are plain numbers you choose; they can't be placeholders)
 - "compare_growth": {"items": [{"label": "<= 3 words", "principal": n, "rate": d, "years": int, "monthly": n}, ...2-3 items]}
@@ -84,6 +85,7 @@ SPOKEN_RULES = """How the narration must sound (it is read aloud by a text-to-sp
 - Whatever appears on screen must also be said. Say symbols in words: "isn't the same as" for the not-equal sign,
   "about" for approximately, "divided by", "to the power of".
 - For an equation scene, READ THE FORMULA OUT LOUD in plain words, then say in one sentence what it means.
+  Read it the way a lecturer would ("one plus r, to the power of n"), never "open parenthesis" or "close bracket".
   Example: "Your real return is one plus the interest rate, divided by one plus inflation, minus one. In other
   words, inflation shrinks what your gains can buy." Never just say "here's the formula".
 - State every assumption out loud, e.g. "say inflation runs at 3 percent". A calculator's rate is an assumption,
@@ -131,7 +133,8 @@ Rules:
 - There's no target length. Make the video as long as the idea needs to be genuinely clear and useful, and no
   longer: every scene and sentence must earn its place. Never pad, never repeat a point or a number, and don't
   cut a step the viewer needs to follow the reasoning.
-- Teach only the lesson you're given. Don't tour related ideas; each of those is its own lesson.
+- Teach only the lesson you're given. Don't tour related ideas; each of those is its own lesson. Use the scene
+  types the lesson's "What to teach" names, and don't add a real-data scene the lesson doesn't call for.
 - Scene 1 must be a "hook" that matches the requested hook style; the last scene must be "outro".
 - Every claim must be accurate and standard (as taught in a university finance course), and the scenes
   must actually demonstrate the claim the video makes.
@@ -199,7 +202,9 @@ def choose_brief(catalog: dict, history: list, insights: dict, skip=()) -> dict:
     hook_counts = {}
     for h in history:
         hook_counts[h.get("hook_style")] = hook_counts.get(h.get("hook_style"), 0) + 1
-    hook, hmode = _pick(list(catalog["hook_styles"]), insights.get("by_hook_style", {}), hook_counts)
+    hooks = [h for h in catalog["hook_styles"]          # a data-reveal hook only fits a lesson with a data scene
+             if h != "real_data_reveal" or any(t in lesson["teach"] for t in DATA_TYPES)]
+    hook, hmode = _pick(hooks, insights.get("by_hook_style", {}), hook_counts)
     return {"category": lesson["area"], "lesson": lesson["id"], "times_taught": times_taught, "hook_style": hook,
             "mode": f"curriculum, hook:{hmode}"}
 
@@ -704,6 +709,8 @@ def _new_calculator(t: str, s: dict):
             raise ValueError("kind must be call or put, position long or short")
         p = {"kind": kind, "position": position, "strike": _field(s, "strike", 0.01, 1e6),
              "premium": _field(s, "premium", 0, 1e6)}
+        if p["premium"] >= p["strike"]:
+            raise ValueError("the premium must be smaller than the strike")
         if s.get("price_at") not in (None, ""):
             p["price_at"] = _field(s, "price_at", 0, 1e7)
         return p, finance.option(kind, position, p["strike"], p["premium"], p.get("price_at"))
@@ -1070,9 +1077,10 @@ TAGLINE = re.compile(r"\b(daily|every day|tips?|ideas? a day|lessons? a day|more
 def _outro(scene: dict) -> dict:
     """Same sign-off every video: an optional one-line wrap-up from the script, then the channel's fixed CTA."""
     sentences = [x for x in re.split(r"(?<=[.!?])\s+", scene.get("narration", "")) if x.strip()]
-    # keep one real takeaway sentence; drop calls to action and channel slogans ("One accounting tip daily.")
-    wrap = next((x for x in sentences if not CTA_WORDS.search(x) and not TAGLINE.search(x)
-                 and 5 <= len(x.split()) <= 25), "")
+    # keep the takeaway (and, in a series, the line saying what the next part covers); drop calls to action and
+    # channel slogans ("One accounting tip daily.")
+    keep = [x for x in sentences if not CTA_WORDS.search(x) and not TAGLINE.search(x) and 3 <= len(x.split()) <= 25]
+    wrap = " ".join(keep[:2]) if sum(len(x.split()) for x in keep[:2]) <= 40 else (keep[0] if keep else "")
     return {**scene, "type": "outro", "text": config.OUTRO_TEXT, "title": "",
             "narration": f"{wrap} {config.OUTRO_CTA}".strip(), "tone": scene.get("tone") or "warm"}
 
@@ -1120,6 +1128,7 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
                         or " ".join(re.sub(r"\S*\d\S*", "", s["narration"]).split()[:7])
                 s[key], _ = _fill(s[key], local, global_vals)
         tone = str(s.get("tone", "")).strip("[] ").lower()
+        tone = config.TONE_ALIASES.get(tone, tone)
         if tone not in config.TONES:
             tone = "excited" if s["type"] == "hook" else "warm" if s["type"] == "outro" else ""
         s["tone"] = tone

@@ -38,7 +38,9 @@ TTS_ENGINE = _env("TTS_ENGINE", "orpheus")
 ORPHEUS_MODEL = _env("ORPHEUS_MODEL", "canopylabs/orpheus-v1-english")
 ORPHEUS_VOICE = _env("ORPHEUS_VOICE", "troy")   # try: troy, austin, daniel, hannah, diana, autumn
 ORPHEUS_MIN_GAP_S = float(_env("ORPHEUS_MIN_GAP_S", "6.5"))  # free plan: 10 requests/minute
-TONES = ["excited", "cheerful", "dramatic", "authoritatively", "serious", "warm", "curious"]
+# Orpheus vocal directions from Groq's docs (it ignores unfamiliar ones, but an unknown tag could be read out)
+TONES = ["excited", "cheerful", "dramatic", "authoritatively", "professionally", "confidently", "warm", "friendly"]
+TONE_ALIASES = {"serious": "professionally", "curious": "friendly", "calm": "warm", "enthusiastic": "excited"}
 
 # --- Schedule ---
 TIMEZONE = _env("TIMEZONE", "Asia/Singapore")   # what "today" means for the one-video-a-day check

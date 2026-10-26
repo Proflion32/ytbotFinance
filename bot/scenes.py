@@ -1,12 +1,13 @@
 """Manim scenes, one per planned scene. Vertical 9:16 frame (4.5 x 8 units).
 Visuals live in y in [-2.3, 3.6]; the bottom band is reserved for captions."""
+import html
 import re
 import textwrap
 from pathlib import Path
 
 import numpy as np
 from manim import (BOLD, DOWN, LEFT, RIGHT, UP, Axes, Create, DashedVMobject, Dot, FadeIn,
-                   GrowFromEdge, Group, LaggedStart, Line, MathTex, Rectangle, Scene, Text, ValueTracker, VGroup,
+                   GrowFromEdge, Group, LaggedStart, Line, MarkupText, MathTex, Rectangle, Scene, Text, ValueTracker, VGroup,
                    Write, always_redraw, linear, smooth, tempconfig)
 
 from . import config, finance
@@ -20,13 +21,27 @@ def txt(s, size=24, color=C.FG, bold=False, **kw):
     return Text(s, font=C.FONT, font_size=size, color=color, weight=BOLD if bold else "NORMAL", **kw)
 
 
-def rich(text, size=40, chars=14, color=C.FG):
-    nbsp = " "  # textwrap only breaks on ASCII whitespace, so highlighted phrases stay on one line
-    highlights = [h.strip().replace(" ", nbsp) for h in re.findall(r"\*([^*]+)\*", text)]
+def highlight_markup(text: str, chars: int) -> str:
+    """Wraps text and colours each *starred* phrase gold where it actually is. Colouring by matching text would
+    also colour every other 'n' on the card when the star is around a single letter."""
+    nbsp = "\u00a0"   # keeps a highlighted phrase on one line when wrapping
+    highlights = [h.strip().replace(" ", nbsp) for h in re.findall(r"\*([^*]+)\*", text) if h.strip()]
     plain = re.sub(r"\*([^*]+)\*", lambda m: m.group(1).strip().replace(" ", nbsp), text).replace("*", "")
-    wrapped = textwrap.fill(plain, chars)
-    t2c = {h: C.GOLD for h in highlights if h and h in wrapped}
-    m = Text(wrapped, font=C.FONT, font_size=size, color=color, weight=BOLD, t2c=t2c, line_spacing=0.85)
+    wrapped, markup, pos = textwrap.fill(plain, chars), "", 0
+    for h in highlights:   # in order, as a whole word
+        m = re.compile(r"(?<!\w)" + re.escape(h) + r"(?!\w)").search(wrapped, pos)
+        if not m:
+            continue
+        markup += html.escape(wrapped[pos:m.start()], quote=False) + \
+            f'<span foreground="{C.GOLD}">{html.escape(h, quote=False)}</span>'
+        pos = m.end()
+    return markup + html.escape(wrapped[pos:], quote=False)
+
+
+def rich(text, size=40, chars=14, color=C.FG):
+    """Big wrapped text with *starred* words in gold."""
+    markup = highlight_markup(text, chars)
+    m = MarkupText(markup, font=C.FONT, font_size=size, color=color, weight=BOLD, line_spacing=0.85)
     if m.width > FW:
         m.scale_to_fit_width(FW)
     if m.height > 3.0:   # long hook text: shrink rather than spill into the captions
@@ -375,16 +390,18 @@ class SpecScene(Scene):
     def b_capm(self, s, dur):
         p, res = s["params"], s["result"]
         rf, b, rm, er = p["rf"], p["beta"], p["market_return"], res["expected_return"]
-        bmax = max(2.0, b + 0.4)
-        ys = [rf, rf + bmax * (rm - rf), er, 0]
+        bmin, bmax = min(0.0, b - 0.3), max(2.0, b + 0.4)   # a negative beta still lands on the chart
+        ys = [rf + bmin * (rm - rf), rf + bmax * (rm - rf), er, 0]
         lo, hi = min(ys), max(ys)
         pad = (hi - lo) * 0.12 or 0.01
-        ax = self._plain_axes([0, bmax, 0.5], [lo - pad, hi + pad, (hi - lo + 2 * pad) / 4], center=DOWN * 0.45, y_len=2.4)
-        sml = Line(ax.c2p(0, rf), ax.c2p(bmax, rf + bmax * (rm - rf)), color=C.ACCENT, stroke_width=5)
+        ax = self._plain_axes([bmin, bmax, 0.5], [lo - pad, hi + pad, (hi - lo + 2 * pad) / 4], center=DOWN * 0.45,
+                              y_len=2.4)
+        sml = Line(ax.c2p(bmin, rf + bmin * (rm - rf)), ax.c2p(bmax, rf + bmax * (rm - rf)), color=C.ACCENT,
+                   stroke_width=5)
         mkt = Dot(ax.c2p(1, rm), color=C.BLUE, radius=0.07)
         mkt_l = txt("market", 15, C.BLUE).next_to(mkt, DOWN + RIGHT, buff=0.05)
         stock = Dot(ax.c2p(b, er), color=C.GOLD, radius=0.09)
-        x_lbls = VGroup(txt("beta 0", 15, C.MUTED).next_to(ax.c2p(0, lo - pad), DOWN, buff=0.1).align_to(ax, LEFT),
+        x_lbls = VGroup(txt(f"beta {bmin:g}", 15, C.MUTED).next_to(ax.c2p(bmin, lo - pad), DOWN, buff=0.1).align_to(ax, LEFT),
                         txt(f"beta {bmax:g}", 15, C.MUTED).next_to(ax.c2p(bmax, lo - pad), DOWN, buff=0.1).align_to(ax, RIGHT))
         eq = fit(MathTex(f"{rf * 100:g}\\% + {b:g} \\times ({rm * 100:g}\\% - {rf * 100:g}\\%)", font_size=40,
                          color=C.FG)).next_to(ax, UP, buff=0.2)
@@ -406,8 +423,8 @@ class SpecScene(Scene):
         a, b = ax.c2p(p["risk_1"], p["return_1"]), ax.c2p(p["risk_2"], p["return_2"])
         straight = DashedVMobject(Line(b, a, color=C.MUTED, stroke_width=2), num_dashes=20)
         dots = VGroup(Dot(a, color=C.BLUE, radius=0.07), Dot(b, color=C.BLUE, radius=0.07))
-        labels = VGroup(txt(p["label_1"], 15, C.BLUE).next_to(a, RIGHT, buff=0.08),
-                        txt(p["label_2"], 15, C.BLUE).next_to(b, RIGHT, buff=0.08))
+        labels = VGroup(*[txt(lab, 15, C.BLUE).next_to(pt, RIGHT if pt[0] < 0.6 else LEFT, buff=0.08)
+                          for lab, pt in ((p["label_1"], a), (p["label_2"], b))])   # labels stay inside the frame
         me = Dot(ax.c2p(res["port_risk"], res["port_return"]), color=C.GOLD, radius=0.09)
         x_lbls = VGroup(txt("risk 0", 15, C.MUTED).next_to(ax.c2p(0, ylo), DOWN, buff=0.1).align_to(ax, LEFT),
                         txt(finance.pct(xhi, 0), 15, C.MUTED).next_to(ax.c2p(xhi, ylo), DOWN, buff=0.1).align_to(ax, RIGHT))
@@ -465,6 +482,8 @@ class SpecScene(Scene):
             row[0].move_to([-1.95 + row[0].width / 2, y, 0])
             row[1].move_to([-0.5 + row[1].width / 2, y, 0])
             row[2].next_to(row[1], RIGHT, buff=0.1)
+            if row[2].get_right()[0] > 2.15:   # a very large share value: shrink it rather than run off the edge
+                row[2].scale_to_fit_width(max(2.15 - row[1].get_right()[0] - 0.1, 0.4)).next_to(row[1], RIGHT, buff=0.1)
             y -= 0.6
         cap = fit(txt("small change in growth, big change in value", 16, C.MUTED)).next_to(rows, UP, buff=0.2)
         self.play(Write(eq), run_time=self.rt(0.3, 0.8, 2.0))
@@ -477,7 +496,7 @@ class SpecScene(Scene):
         K, prem, kind, pos = p["strike"], p["premium"], p["kind"], p["position"]
         lo, hi = K * 0.6, K * 1.4
         prof = lambda S: finance.option_profit(kind, pos, K, prem, S)
-        vals = [prof(lo), prof(hi), prof(K)]
+        vals = [prof(lo), prof(hi), prof(K), 0.0]   # always show the zero-profit line
         ylo, yhi = min(vals), max(vals)
         pad = (yhi - ylo) * 0.12 or 1
         ax = self._plain_axes([lo, hi, (hi - lo) / 4], [ylo - pad, yhi + pad, (yhi - ylo + 2 * pad) / 4],
