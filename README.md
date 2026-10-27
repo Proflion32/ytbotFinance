@@ -41,6 +41,10 @@ Uploads use YouTube's separate upload quota (100 per day), so one a day is nowhe
 3. Optional **Variables**: `UPLOAD_PRIVACY` (`private` / `unlisted` / `public`), `ORPHEUS_VOICE` (`troy`, `austin`, `daniel`, `hannah`, `diana`, `autumn`), `GROQ_MODEL`.
 4. **Actions → daily-short → Run workflow**, tick *dry run* the first time. Download the video from the run's artifacts and check it. To check scripts and visuals without spending the day's Orpheus allowance, tick *test voice* instead: it's a dry run with a robotic voice.
 
+`apt-packages/` holds the Ubuntu packages the workflow installs (about 190 MB). They're in the repo because GitHub's
+Ubuntu download server can be extremely slow, which made runs time out before the bot started; the workflow
+installs from these files instead. Keep the folder when you upload updates.
+
 ## Run locally (Linux, macOS or WSL; Python 3.12)
 ```bash
 sudo apt install ffmpeg libpango1.0-dev texlive-latex-extra dvisvgm fonts-inter espeak-ng   # macOS: brew install ffmpeg pango mactex espeak-ng

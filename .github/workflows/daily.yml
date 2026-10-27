@@ -39,8 +39,8 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      # The ~200 MB of Ubuntu packages below are kept in GitHub's cache between runs, so a slow Ubuntu mirror
-      # (run #22 crawled at 71 kB/s and timed out before the bot even started) can't stall a run again.
+      # The ~190 MB of Ubuntu packages below ship with the repo (apt-packages/) and are also kept in GitHub's cache,
+      # so a slow Ubuntu mirror (runs #22 and #23 crawled at ~100 kB/s and timed out) can't stall a run again.
       - name: Restore cached system packages
         id: apt-cache
         uses: actions/cache/restore@v5
@@ -53,6 +53,7 @@ jobs:
         timeout-minutes: 20
         run: |
           mkdir -p ~/apt-archives/partial
+          cp apt-packages/*.deb ~/apt-archives/ 2>/dev/null || true   # shipped with the repo: nothing to download
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends -o Dir::Cache::Archives="$HOME/apt-archives" \
             ffmpeg libpango1.0-dev libcairo2-dev pkg-config \
