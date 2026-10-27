@@ -1292,3 +1292,37 @@ def test_doubtful_new_lessons_are_dropped_or_corrected(monkeypatch):
     assert run(GOOD_LESSON, {"verdict": "fixed", "teach": fixed})["teach"] == fixed
     assert run({"title": "Future value and compounding", "teach": GOOD_LESSON["teach"]}, {"verdict": "ok"}) is None
     assert run({"title": "No trap", "teach": "A lesson with a growth calculator but no trap at all, " * 3}) is None
+
+
+# ---------------- run of Oct 27 evening: inflation inputs, strict fact-check, made-up scene type ----------------
+def test_calculators_accept_principal_or_amount():
+    s = planner.enrich_scene({"type": "inflation", "principal": 1000, "rate": 0.04, "years": 10, "narration": "x"})
+    assert s["type"] == "inflation" and s["values"]["real_value"] == "$676"
+    g = planner.enrich_scene({"type": "growth", "amount": 1000, "rate": 0.06, "years": 20, "narration": "x"})
+    assert g["type"] == "growth"
+
+
+def test_made_up_scene_types_are_sent_back():
+    plan = {"title": "t", "topic": "t", "scenes": [{"type": "hook", "text": "h", "narration": "w " * 20},
+                                                   {"type": "exam_trap", "text": "x", "narration": "w " * 20},
+                                                   {"type": "rule72", "rate": 0.07, "narration": "w " * 20}]}
+    assert any("'exam_trap', which doesn't exist" in i for i in planner._problems(plan))
+
+
+def test_a_fix_that_breaks_one_rule_is_kept_scene_by_scene(monkeypatch):
+    scenes = [planner.enrich_scene(x) for x in [
+        {"type": "hook", "text": "h", "narration": "What does inflation do to your money over ten years?"},
+        {"type": "inflation", "amount": 1000, "rate": 0.04, "years": 10,
+         "narration": "Say inflation runs at 4 percent for 10 years. Your 1,000 dollars buys what {real_value} buys today."},
+        {"type": "point", "text": "Prices rise slowly", "narration": "Falling inflation means falling prices, so relax."},
+        {"type": "outro", "narration": "Inflation quietly erodes the buying power of cash that just sits still, year after year."}]]
+    fixed = {"verdict": "fixed", "problems": ["scene 3 confused disinflation with deflation"], "narration": [
+        "What does inflation do to your money over ten years?",
+        "At 4 percent a year for 10 years, 1,000 dollars buys only what {real_value} buys today, roughly $700.",
+        "Falling inflation only means prices rise more slowly; falling prices would be deflation.",
+        "Inflation quietly erodes the buying power of cash that just sits still, year after year."]}
+    monkeypatch.setattr(llm, "chat_json", lambda *a, **k: fixed)          # same broken rewrite both times
+    out = planner.review(scenes, {}, {"title": "t"})
+    assert out["verdict"] == "fixed-merged"
+    assert scenes[2]["narration"].startswith("Falling inflation only means")      # the factual fix is kept
+    assert "$700" not in scenes[1]["narration"] and "{real_value}" in scenes[1]["narration"]   # typed number dropped

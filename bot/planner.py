@@ -301,6 +301,7 @@ NEW_CALCULATORS = {"ear", "npv", "bond", "capm", "portfolio", "wacc", "ddm", "op
 DEMO_TYPES = {"growth", "compare_growth", "real_return", "present_value", "loan", "rule72", "inflation",
               "fred_chart", "sec_chart", "company_compare"} | NEW_CALCULATORS
 DATA_TYPES = {"fred_chart", "sec_chart", "company_compare"}
+KNOWN_TYPES = DEMO_TYPES | {"hook", "point", "equation", "outro"}
 
 
 CALC_PLACEHOLDERS = {
@@ -533,6 +534,9 @@ def _problems(plan: dict) -> list[str]:
             out.append(f"'{k}' must be a non-empty string")
     for i, s in enumerate(dicts, 1):
         n_words = len(PLACEHOLDER.sub("x", str(s.get("narration", ""))).split())
+        if s.get("type") not in KNOWN_TYPES:
+            out.append(f"scene {i} has type {s.get('type')!r}, which doesn't exist; use one of "
+                       f"{', '.join(sorted(KNOWN_TYPES))} (an exam trap is a 'point' scene)")
         if n_words == 0 and s.get("type") != "outro":
             out.append(f"scene {i} ({s.get('type')}) has no narration; every scene needs its own narration")
         shown = len(PLACEHOLDER.sub("x", str(s.get("text") or "").replace("*", "")).split())
@@ -822,9 +826,16 @@ def _new_calculator(t: str, s: dict):
     raise ValueError(f"unknown calculator {t}")
 
 
+AMOUNT_TYPES, PRINCIPAL_TYPES = {"inflation", "present_value"}, {"growth", "real_return", "loan"}
+
+
 def _prepare(s: dict) -> dict:
     """Checks a scene's inputs and computes everything it shows. Raises on anything unusable."""
     t = s.get("type")
+    if t in AMOUNT_TYPES and s.get("amount") in (None, "") and s.get("principal") not in (None, ""):
+        s["amount"] = s["principal"]          # the AI often says principal where these calculators take amount
+    if t in PRINCIPAL_TYPES and s.get("principal") in (None, "") and s.get("amount") not in (None, ""):
+        s["principal"] = s["amount"]
     if t == "growth":
         p = _growth_params(s)
         res = finance.growth(p["principal"], p["rate"], p["years"], p["monthly"])
@@ -1120,7 +1131,22 @@ def review(scenes: list, global_vals: dict, plan: dict) -> dict:
             return {"verdict": verdict or "ok", "problems": problems}
         print(f"[plan] story check rewrite broke rules ({'; '.join(errors)})")
         user += "\n\nYour previous answer broke these rules. Return the full corrected JSON:\n- " + "\n- ".join(errors)
-    if verdict == "fixed":   # the draft is known to be wrong and no valid fix came back: don't ship it
+    if verdict == "fixed":
+        # the rewrite fixes something but broke a rule somewhere: keep every scene it rewrote cleanly (dropping only
+        # sentences with typed-in numbers), and only give up if that still doesn't make a valid script
+        new = out.get("narration") if isinstance(out.get("narration"), list) else []
+        merged = []
+        for i, sc in enumerate(scenes):
+            cand = _drop_unjustified(str(new[i]), allowed) if i < len(new) else ""
+            ok = cand and not set(PLACEHOLDER.findall(cand)) - set(sc.get("values", {})) - set(global_vals) \
+                and len(PLACEHOLDER.sub("x", cand).split()) <= MAX_SCENE_WORDS
+            merged.append(cand if ok else sc["narration"])
+        words = sum(len(PLACEHOLDER.sub("x", n).split()) for n in merged)
+        if len(new) == len(scenes) and MIN_WORDS <= words <= MAX_WORDS:
+            for sc, n in zip(scenes, merged):
+                sc["narration"] = n
+            print("[plan] story check: fixed (kept the rewrite scene by scene where it followed the rules)")
+            return {"verdict": "fixed-merged", "problems": problems}
         raise PlanError("the fact-check found problems it couldn't fix within the rules: " + "; ".join(problems))
     print("[plan] story check passed the draft but its rewrite broke rules; keeping the draft wording")
     return {"verdict": "ok-draft-kept", "problems": problems}
