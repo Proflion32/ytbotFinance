@@ -39,11 +39,32 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      # The ~200 MB of Ubuntu packages below are kept in GitHub's cache between runs, so a slow Ubuntu mirror
+      # (run #22 crawled at 71 kB/s and timed out before the bot even started) can't stall a run again.
+      - name: Restore cached system packages
+        id: apt-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/apt-archives
+          key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/daily.yml') }}
+          restore-keys: apt-${{ runner.os }}-
+
       - name: System packages (FFmpeg, LaTeX for equations, Pango for text, fonts)
+        timeout-minutes: 20
         run: |
+          mkdir -p ~/apt-archives/partial
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends ffmpeg libpango1.0-dev libcairo2-dev pkg-config \
+          sudo apt-get install -y -q --no-install-recommends -o Dir::Cache::Archives="$HOME/apt-archives" \
+            ffmpeg libpango1.0-dev libcairo2-dev pkg-config \
             texlive-latex-base texlive-latex-extra texlive-fonts-recommended dvisvgm fonts-inter espeak-ng
+          sudo rm -f ~/apt-archives/lock && sudo chown -R "$USER" ~/apt-archives   # so the cache can save them
+
+      - name: Save system packages for next time (straight away, even if a later step fails)
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/apt-archives
+          key: ${{ steps.apt-cache.outputs.cache-primary-key }}
 
       - name: Python packages
         run: pip install -r requirements.txt pytest
@@ -71,7 +92,7 @@ jobs:
 
       - name: Keep the video as a downloadable artifact
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: short-${{ github.run_number }}
           path: |
