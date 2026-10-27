@@ -61,6 +61,9 @@ Tests (`pip install pytest`, then `python -m pytest -q`) cover the maths, number
 - `data/catalog.json`: the curriculum (`lessons`, in teaching order, each with what to teach and which calculator to use)
   and the hook styles. Edit a lesson's `teach` line to change what it covers, delete a lesson to drop it, or add your
   own. A lesson with `"after": "<id>"` is the next part of a series and always airs right after that lesson.
+  When every lesson has been taught, the bot writes a new lesson itself (marked `"made_by": "bot"`), has a second
+  AI pass check its formula and exam trap, and saves it here once it has aired. If a new lesson fails the check,
+  it re-teaches an old one with a fresh example instead.
 - Sign-off: every video ends with the same card and line, set by the `OUTRO_TEXT` and `OUTRO_CTA` variables
   (defaults: "One finance lesson a day. Follow." and "Follow for one finance lesson a day.").
 - `bot/planner.py`: the script-writing prompt and scene types.

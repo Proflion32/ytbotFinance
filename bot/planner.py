@@ -217,6 +217,71 @@ def choose_brief(catalog: dict, history: list, insights: dict, skip=()) -> dict:
             "mode": f"curriculum, hook:{hmode}"}
 
 
+# ---------------- new lessons once the curriculum is used up ----------------
+SCENE_MENU = """growth (a lump sum or monthly saving compounding, compared with simple interest), compare_growth (2-3
+growth paths side by side), real_return (nominal vs real return), present_value, loan (amortising loan payment and
+total interest), rule72, inflation (lost buying power), ear (effective annual rate), npv (NPV and IRR of cash flows),
+bond (price, current yield, Macaulay and modified duration), capm (expected return, security market line),
+portfolio (two-asset return and risk with correlation), wacc, ddm (Gordon growth value and its sensitivity),
+option (call or put payoff and profit at expiry), equation (any formula, typeset), fred_chart (live US data: inflation,
+Fed funds rate, 10-year Treasury yield, mortgage rate, unemployment, saving rate, median household income),
+sec_chart and company_compare (real companies' revenue, net income, operating income, R&D and margins)"""
+
+LESSON_SYSTEM = """You design lessons for a YouTube Shorts curriculum that teaches exam-level finance to finance
+students (the core of a first professional finance exam and a university finance degree). Write ONE new lesson for
+the given topic area that is NOT already covered by the existing lessons. Keep to standard textbook finance.
+The lesson must be teachable with the available scene types, showing real numbers on a calculator or data scene.
+Return ONLY JSON: {"title": "<= 70 characters", "teach": "2-4 sentences: the precise definition or rule and its
+formula, which scene types to use (name at least one), then 'Exam trap: ' followed by a real, standard mistake
+students make and why it is wrong."}"""
+
+LESSON_CHECK = """You are a strict finance examiner. Check a proposed lesson for an exam-level finance course:
+definitions and formulas must be correct, the exam trap must be a real mistake (not something equivalent to the
+correct method) and its explanation must be right, and the named scene types must be able to show the idea.
+Return ONLY JSON: {"verdict": "ok" | "fixed" | "reject", "problem": "what was wrong, if anything",
+"teach": "the corrected teach text, if fixed"}"""
+
+
+def _lesson_ok(title: str, teach: str, existing: list) -> bool:
+    return (isinstance(title, str) and 5 <= len(title) <= 90 and isinstance(teach, str) and 80 <= len(teach) <= 900
+            and "Exam trap:" in teach and any(t in teach for t in DEMO_TYPES)
+            and not any(difflib.SequenceMatcher(None, title.lower(), t.lower()).ratio() > 0.85 for t in existing))
+
+
+def invent_lesson(catalog: dict, area: str) -> dict | None:
+    """Writes and checks one new lesson for `area`. None if anything about it is doubtful (the bot then repeats an
+    old lesson with a fresh example instead, so a day is never lost)."""
+    existing = [l["title"] for l in catalog["lessons"]]
+    user = (f"Topic area: {catalog['areas'].get(area, area)}\nAvailable scene types: {SCENE_MENU}\n\n"
+            "Existing lessons (don't repeat or closely rephrase any of these):\n" + "\n".join(f"- {t}" for t in existing))
+    try:
+        draft = llm.chat_json(LESSON_SYSTEM, user, temperature=0.7, effort="medium")
+        title, teach = str(draft.get("title", "")).strip(), str(draft.get("teach", "")).strip()
+        if not _lesson_ok(title, teach, existing):
+            print(f"[lesson] new lesson draft didn't meet the format: {title!r}")
+            return None
+        check = llm.chat_json(LESSON_CHECK, json.dumps({"title": title, "teach": teach}), temperature=0.2,
+                              effort="medium")
+        verdict = str(check.get("verdict", "")).lower()
+        if verdict == "fixed":
+            teach = str(check.get("teach", "")).strip()
+            if not _lesson_ok(title, teach, existing):
+                return None
+        elif verdict != "ok":
+            print(f"[lesson] new lesson rejected by the check: {check.get('problem')}")
+            return None
+    except Exception as e:
+        print(f"[lesson] couldn't write a new lesson ({e})")
+        return None
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40]
+    ids = {l["id"] for l in catalog["lessons"]}
+    lid = f"bot-{slug}"
+    while lid in ids:
+        lid += "-2"
+    print(f"[lesson] new lesson written: {title}")
+    return {"id": lid, "area": area, "title": title, "teach": teach, "made_by": "bot"}
+
+
 def _performance_notes(insights: dict) -> str:
     if not insights.get("top_videos"):
         return "No performance data yet."
@@ -1129,7 +1194,7 @@ def _outro(scene: dict) -> dict:
     keep = [x for x in sentences if not CTA_WORDS.search(x) and not TAGLINE.search(x) and 3 <= len(x.split()) <= 25]
     wrap = " ".join(keep[:2]) if sum(len(x.split()) for x in keep[:2]) <= 40 else (keep[0] if keep else "")
     return {**scene, "type": "outro", "text": config.OUTRO_TEXT, "title": "",
-            "narration": f"{wrap} {config.OUTRO_CTA}".strip(), "tone": scene.get("tone") or "warm"}
+            "narration": f"{wrap} {config.OUTRO_CTA}".strip(), "tone": "cheerful"}   # an upbeat, even-paced ending
 
 
 def _visual_key(s: dict):

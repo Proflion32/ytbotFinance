@@ -32,6 +32,9 @@ def highlight_markup(text: str, chars: int) -> str:
         return h.replace(" ", nbsp) if len(h) <= chars + 5 else h
 
     plain = re.sub(r"\*([^*]+)\*", keep_together, text).replace("*", "")
+    # keep maths in one piece: no line break inside brackets or next to an operator ("PV × (1 + r × n)")
+    plain = re.sub(r"\([^()]*\)", lambda m: m.group(0).replace(" ", nbsp), plain)
+    plain = re.sub(r" ([×÷+=−-]) ", lambda m: nbsp + m.group(1) + nbsp, plain)
     wrapped = textwrap.fill(plain, chars, break_long_words=False, break_on_hyphens=False)
     markup, pos = "", 0
     for h in phrases:   # in order, as whole words, allowing a line break between the phrase's words

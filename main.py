@@ -87,7 +87,13 @@ def main():
     else:
         # a rejected plan is rewritten once for the same lesson; if that fails too, the next lesson gets a turn
         # (a lesson whose data source is down mustn't block the whole curriculum)
-        feedback, brief, failed = "", None, set()
+        brief, new_lesson = planner.choose_brief(catalog, history, insights), None
+        if brief["times_taught"] >= 1:   # every lesson has been taught: write a new one rather than repeat
+            new_lesson = planner.invent_lesson(catalog, brief["category"])
+            if new_lesson:
+                catalog["lessons"].append(new_lesson)
+                brief = planner.choose_brief(catalog, history, insights)
+        feedback, failed = "", set()
         for attempt in range(3):
             raw = planner.make_plan(catalog, history, insights, feedback=feedback, brief=brief)
             try:
@@ -158,6 +164,8 @@ def main():
         "selection_mode": plan.get("selection_mode"), "privacy": config.UPLOAD_PRIVACY, "voice": plan["voice"],
     })
     config.HISTORY_FILE.write_text(json.dumps(history, indent=2))
+    if not args.plan and new_lesson and plan.get("lesson") == new_lesson["id"]:   # keep a new lesson once it's aired
+        config.CATALOG_FILE.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

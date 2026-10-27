@@ -184,10 +184,31 @@ def _trim_edges(path: Path, words: list[dict]) -> tuple[float, list[dict]]:
     return (end - start) / rate, [{**x, "start": moved(x.get("start")), "end": moved(x.get("end"))} for x in words]
 
 
+MIN_WORDS_PER_S = 2.6   # Orpheus drags in slow tones ("dramatic", "confidently"); below this pace, speed the clip up
+MAX_SPEEDUP = 1.18      # ...but never so much that it sounds rushed
+
+
+def _even_pace(path: Path, length: float, words: list[dict], text: str) -> tuple[float, list[dict]]:
+    """Speeds up a slow clip (pitch unchanged) so the whole video keeps one natural pace; captions follow."""
+    n = len(text.split())
+    if not n or length <= 0 or n / length >= MIN_WORDS_PER_S:
+        return length, words
+    f = min(MIN_WORDS_PER_S / (n / length), MAX_SPEEDUP)
+    tmp = path.with_name(path.stem + "_paced.wav")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-filter:a", f"atempo={f:.3f}", str(tmp)],
+                   check=True)
+    tmp.replace(path)
+    scale = lambda t: None if t is None else t / f
+    return duration(path), [{**w, "start": scale(w.get("start")), "end": scale(w.get("end"))} for w in words]
+
+
 def synthesize(text: str, out: Path, tone: str = "") -> tuple[float, list[dict], str]:
-    """Writes `out` (.wav) and returns (seconds, word timings, voice used), with edge silence trimmed."""
+    """Writes `out` (.wav) and returns (seconds, word timings, voice used), with edge silence trimmed and an
+    even speaking pace."""
     length, words, used = _synthesize(text, out, tone)
     length, words = _trim_edges(out, words)
+    if used == "orpheus":
+        length, words = _even_pace(out, length, words, text)
     return length, words, used
 
 

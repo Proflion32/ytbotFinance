@@ -1229,3 +1229,66 @@ def test_slow_hooks_long_legends_and_card_formulas_are_sent_back():
     issues = " | ".join(planner._problems(plan))
     assert "hook narration is 40 words" in issues and "legend meaning" in issues
     assert "scene 3 puts a formula on a text card" in issues
+
+
+# ---------------- short #26 regression ----------------
+def test_a_formula_on_a_card_is_never_split_across_lines():
+    from bot import scenes
+    m = scenes.highlight_markup("Wrong: PV × (1 + r × n)", 16)
+    assert m.split("\n")[-1].replace("\u00a0", " ") == "PV × (1 + r × n)"        # the whole formula on one line
+    assert scenes.highlight_markup("A 10-year bond - priced at par", 16).count("\n") >= 1   # ordinary text still wraps
+
+
+# ---------------- short #26: slow ending ----------------
+def test_slow_clips_are_brought_up_to_an_even_pace(tmp_path):
+    import wave
+    import numpy as np
+    from bot import tts
+    rate = 44100
+    tone = (np.sin(np.linspace(0, 2000 * np.pi, rate * 10)) * 12000).astype("<i2")      # 10 s of 'speech'
+    path = tmp_path / "v.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(rate)
+        w.writeframes(tone.tobytes())
+    words = [{"word": "x", "start": 5.0, "end": 5.5}]
+    length, out = tts._even_pace(path, 10.0, words, "word " * 20)                        # 2 words/s: too slow
+    assert abs(length - 10.0 / tts.MAX_SPEEDUP) < 0.05 and abs(out[0]["start"] - 5.0 / tts.MAX_SPEEDUP) < 0.01
+    same, _ = tts._even_pace(path, length, out, "word " * 40)                            # already brisk: untouched
+    assert same == length
+
+
+# ---------------- new lessons once the curriculum is used up ----------------
+GOOD_LESSON = {"title": "Holding period return", "teach": "HPR = (P1 - P0 + D) / P0 measures the total return over one "
+               "holding period, income included. Equation scene, then a growth calculator. Exam trap: leaving out the "
+               "dividend, which understates the return."}
+
+
+def _all_taught(cat):
+    return [{"lesson": l["id"], "category": l["area"], "title": l["title"]} for l in cat["lessons"]]
+
+
+def test_when_every_lesson_is_taught_the_bot_writes_a_checked_new_one(monkeypatch):
+    cat = json.load(open(config.CATALOG_FILE))
+    history = _all_taught(cat)
+    brief = planner.choose_brief(cat, history, {})
+    assert brief["times_taught"] == 1                                   # the curriculum is used up
+    replies = iter([GOOD_LESSON, {"verdict": "ok"}])
+    monkeypatch.setattr(llm, "chat_json", lambda system, user, **k: next(replies))
+    new = planner.invent_lesson(cat, brief["category"])
+    assert new["id"] == "bot-holding-period-return" and new["made_by"] == "bot" and new["area"] == brief["category"]
+    cat["lessons"].append(new)
+    again = planner.choose_brief(cat, history, {})
+    assert again["lesson"] == new["id"] and again["times_taught"] == 0  # and it's taught next
+
+
+def test_doubtful_new_lessons_are_dropped_or_corrected(monkeypatch):
+    cat = json.load(open(config.CATALOG_FILE))
+    def run(*replies):
+        it = iter(replies)
+        monkeypatch.setattr(llm, "chat_json", lambda system, user, **k: next(it))
+        return planner.invent_lesson(cat, "quant")
+    assert run(GOOD_LESSON, {"verdict": "reject", "problem": "wrong formula"}) is None
+    fixed = GOOD_LESSON["teach"].replace("understates", "understates (it ignores income)")
+    assert run(GOOD_LESSON, {"verdict": "fixed", "teach": fixed})["teach"] == fixed
+    assert run({"title": "Future value and compounding", "teach": GOOD_LESSON["teach"]}, {"verdict": "ok"}) is None
+    assert run({"title": "No trap", "teach": "A lesson with a growth calculator but no trap at all, " * 3}) is None
