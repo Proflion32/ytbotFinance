@@ -242,7 +242,7 @@
   "hook_styles": {
     "surprising_number": "Open with a striking computed number",
     "question": "Open with a direct question the viewer wants answered, like an exam question",
-    "myth_bust": "Open by naming a common belief or exam answer that is wrong or incomplete",
+    "myth_bust": "Open by naming a belief or exam answer that students really do get wrong (a real, common misconception, not a strawman like 'everyone thinks...'), then promise the correct version",
     "mistake_warning": "Open by naming a costly mistake or classic exam trap",
     "real_data_reveal": "Open with a real-world data point (only if the lesson uses a data scene)",
     "what_if": "Open with a concrete what-if scenario"

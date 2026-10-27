@@ -1224,7 +1224,7 @@ def test_slow_hooks_long_legends_and_card_formulas_are_sent_back():
         {"type": "hook", "text": "h", "narration": "w " * 40},
         {"type": "equation", "latex": "FV = PV(1+r)^n", "legend": [["PV", "present value (the starting amount today)"]],
          "narration": "Future value equals present value times one plus r to the power of n, in plain words here."},
-        {"type": "point", "text": "Don't use PV×(1+r×n)", "narration": "w " * 20},
+        {"type": "point", "text": "Remember FV = PV(1+r)^n", "narration": "w " * 20},
         {"type": "growth", "principal": 5000, "rate": 0.07, "years": 25, "narration": "It grows to {final}."}]}
     issues = " | ".join(planner._problems(plan))
     assert "hook narration is 40 words" in issues and "legend meaning" in issues

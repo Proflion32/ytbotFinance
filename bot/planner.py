@@ -484,7 +484,7 @@ def _problems(plan: dict) -> list[str]:
             if isinstance(row, list) and len(row) == 2 and len(str(row[1]).split()) > 5:
                 out.append(f"scene {i} legend meaning {str(row[1])!r} is too long (it shrinks the whole legend); "
                            f"keep each to 4 words or fewer")
-        if s.get("type") in ("hook", "point") and re.search(r"[=^×÷]", str(s.get("text") or "")):
+        if s.get("type") in ("hook", "point") and re.search(r"[=^]", str(s.get("text") or "")):
             out.append(f"scene {i} puts a formula on a text card; formulas go only in an equation scene, typeset")
         if re.search(r"\btimes\s+" + TIMES_PLACEHOLDERS, str(s.get("narration", "")), flags=re.I):
             out.append(f"scene {i}: don't write 'times' before {{multiple}}/{{ratio}}; they already say 'times' "
