@@ -67,5 +67,30 @@
     "selection_mode": "category:explore, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-10-27",
+    "video_id": "NmRgjPQhUvk",
+    "title": "Future Value: How Money Grows with Compounding #Shorts",
+    "topic": "Future Value and Compounding",
+    "lesson": "tvm-fv",
+    "category": "quant",
+    "hook_style": "question",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "growth",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 69.8,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
