@@ -729,7 +729,7 @@ def test_wording_issues_alone_dont_trigger_redrafts(monkeypatch):
     cat = json.load(open(config.CATALOG_FILE))
     draft = {"topic": "A fresh topic", "title": "x", "scenes":
              [{"type": "hook", "text": "h", "narration": "word " * 20}] +
-             [{"type": "point", "text": "p", "narration": "Here it is: " + "word " * 18} for _ in range(3)] +
+             [{"type": "point", "text": "Returns earn returns", "narration": "Here it is: " + "word " * 18} for _ in range(3)] +
              [{"type": "rule72", "rate": 0.07, "narration": "word " * 20}, {"type": "outro", "narration": "word " * 10}]}
     calls = _fake_review(monkeypatch, draft, draft, draft)
     planner.make_plan(cat, [], {})
@@ -1188,3 +1188,17 @@ def test_formulas_on_text_cards_are_sent_back():
         {"type": "point", "text": "*Future value* = PV x (1+r)^n", "narration": "w " * 20},
         {"type": "growth", "principal": 1000, "rate": 0.06, "years": 25, "narration": "It grows to {final}."}]}
     assert any("scene 2 puts a formula on a text card" in i for i in planner._problems(plan))
+
+
+# ---------------- short #20 regressions ----------------
+def test_label_cards_are_sent_back_but_short_takeaways_are_fine():
+    def issues(text):
+        plan = {"title": "t", "topic": "t", "scenes": [
+            {"type": "hook", "text": "h", "narration": "w " * 20},
+            {"type": "point", "text": text, "narration": "w " * 20},
+            {"type": "growth", "principal": 5000, "rate": 0.06, "years": 25, "narration": "It grows to {final}."}]}
+        return " | ".join(planner._problems(plan))
+    assert "reads like a label" in issues("Exam trap") and "reads like a label" in issues("Simple result")
+    assert "reads like a label" not in issues("Simple interest: only {simple_final}")
+    assert "reads like a label" not in issues("Returns earn returns")
+    assert "repeat that same scene with the same" in planner.SYSTEM

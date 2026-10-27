@@ -135,7 +135,12 @@ Rules:
   longer: every scene and sentence must earn its place. Never pad, never repeat a point or a number, and don't
   cut a step the viewer needs to follow the reasoning.
 - Formulas go only in equation scenes, where they're typeset. Never write a formula (with = or ^) on a hook or
-  point card, and don't state the formula on a card before its equation scene.
+  point card, and don't state the formula on a card before its equation scene. If the narration states a formula,
+  that scene is an equation scene.
+- A card's "text" is the takeaway itself, never a label: not "Exam trap" but the trap in a few words; not
+  "Simple result" but "Simple interest: only {simple_final}". Short labels go in "title".
+- While the narration is still discussing a chart's or calculator's numbers, repeat that same scene with the same
+  inputs (it stays on screen) instead of cutting to a text card that doesn't show them.
 - Teach only the lesson you're given. Don't tour related ideas; each of those is its own lesson. Use the scene
   types the lesson's "What to teach" names, and don't add a real-data scene the lesson doesn't call for.
 - Scene 1 must be a "hook" that matches the requested hook style; the last scene must be "outro".
@@ -470,6 +475,9 @@ def _problems(plan: dict) -> list[str]:
         if limit and shown > limit:
             out.append(f"scene {i} on-screen text has {shown} words; keep it to {limit - 2} or fewer: a short "
                        f"takeaway, not the narration")
+        if s.get("type") == "point" and 0 < shown < 3:
+            out.append(f"scene {i}'s card text {str(s.get('text'))!r} reads like a label; put labels in 'title' and "
+                       f"make 'text' the takeaway itself (3-12 words, with the key number's placeholder if it has one)")
         if s.get("type") in ("hook", "point") and re.search(r"[=^]", str(s.get("text") or "")):
             out.append(f"scene {i} puts a formula on a text card; formulas go only in an equation scene, typeset")
         if re.search(r"\btimes\s+" + TIMES_PLACEHOLDERS, str(s.get("narration", "")), flags=re.I):
