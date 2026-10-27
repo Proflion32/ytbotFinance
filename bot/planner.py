@@ -15,7 +15,7 @@ explanations "cheerful", "friendly" or "authoritatively", exam traps "profession
 Scene types (use the scenes the idea needs, at most 10; every scene needs "type", "tone" and "narration"; optional short "title" shown on screen, max 4 words):
 - "hook": {"text": "<= 9 words shown big; wrap 1-2 key words in *asterisks* to colour them"}
 - "point": {"text": "<= 12 words key takeaway; *asterisks* to colour words"}
-- "equation": {"latex": "valid LaTeX math, no $ signs; write words and multi-letter names with \\text{}, e.g. r_{\\text{real}}, \\text{EPS}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX)}
+- "equation": {"latex": "valid LaTeX math, no $ signs; write words and multi-letter names with \\text{}, e.g. r_{\\text{real}}, \\text{EPS}", "legend": [["P", "starting amount"], ...] (0-4 rows, symbols as LaTeX, each meaning 4 words at most)}
 - "growth": {"principal": number, "rate": decimal e.g. 0.07, "years": int 1-60, "monthly": number (0 if none)}
      (a lump sum compounds annually, matching FV = PV(1 + r)^n; with monthly contributions it compounds monthly)
      placeholders: {final} {contributed} {earned} {multiple} {simple_final} (what simple interest would give)
@@ -101,7 +101,7 @@ clean animated charts and equations (no people, no stock footage). Never mention
 its curriculum by name, and never claim to be affiliated with one.
 
 How to teach (the default shape; adapt it when the lesson needs):
-1. Hook: why this matters, or the exam-style question the lesson answers.
+1. Hook: why this matters, or the exam-style question the lesson answers, in under 25 spoken words.
 2. The concept in one or two sentences, using the correct technical term and defining it in plain words.
 3. The formula as an equation scene, read aloud, with what each symbol means.
 4. A worked example on a calculator or data scene: say the inputs, then reveal the result.
@@ -478,7 +478,13 @@ def _problems(plan: dict) -> list[str]:
         if s.get("type") == "point" and 0 < shown < 3:
             out.append(f"scene {i}'s card text {str(s.get('text'))!r} reads like a label; put labels in 'title' and "
                        f"make 'text' the takeaway itself (3-12 words, with the key number's placeholder if it has one)")
-        if s.get("type") in ("hook", "point") and re.search(r"[=^]", str(s.get("text") or "")):
+        if s.get("type") == "hook" and n_words > 30:
+            out.append(f"scene {i}'s hook narration is {n_words} words; get to the question in under 25")
+        for row in s.get("legend") or [] if s.get("type") == "equation" else []:
+            if isinstance(row, list) and len(row) == 2 and len(str(row[1]).split()) > 5:
+                out.append(f"scene {i} legend meaning {str(row[1])!r} is too long (it shrinks the whole legend); "
+                           f"keep each to 4 words or fewer")
+        if s.get("type") in ("hook", "point") and re.search(r"[=^×÷]", str(s.get("text") or "")):
             out.append(f"scene {i} puts a formula on a text card; formulas go only in an equation scene, typeset")
         if re.search(r"\btimes\s+" + TIMES_PLACEHOLDERS, str(s.get("narration", "")), flags=re.I):
             out.append(f"scene {i}: don't write 'times' before {{multiple}}/{{ratio}}; they already say 'times' "
@@ -532,11 +538,20 @@ def make_plan(catalog: dict, history: list, insights: dict, feedback: str = "", 
     recent = [name(h) for h in past[-60:]]
     seen = recent + [str(h["topic"]) for h in past[-60:] if h.get("topic")]
     before = [name(h) for h in past if h.get("lesson") == lesson["id"]]
+    following = next((l for l in catalog["lessons"] if l.get("after") == lesson["id"]), None)
+    if following:
+        series = (f"This lesson has a next part, \"{following['title']}\": end the outro by saying in a few words "
+                  f"what that part covers.\n")
+    elif lesson.get("after"):
+        series = "This is the last part of its series: don't promise another part or say what's next.\n"
+    else:
+        series = "This lesson is not part of a series: don't mention a next part or what the next video covers.\n"
     user = (
         f"Lesson: {lesson['title']}\n"
         f"Topic area: {catalog['areas'].get(lesson['area'], lesson['area'])}\n"
         f"What to teach: {lesson['teach']}\n"
-        f"Hook style: {brief['hook_style']} - {catalog['hook_styles'][brief['hook_style']]}\n\n"
+        f"Hook style: {brief['hook_style']} - {catalog['hook_styles'][brief['hook_style']]}\n"
+        + series + "\n"
         + (f"This lesson was taught before as: {'; '.join(before)}. Teach it again with a different worked example "
            f"and angle.\n\n" if before else "")
         + f"{_performance_notes(insights)}\n\n"

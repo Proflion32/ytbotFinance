@@ -1202,3 +1202,30 @@ def test_label_cards_are_sent_back_but_short_takeaways_are_fine():
     assert "reads like a label" not in issues("Simple interest: only {simple_final}")
     assert "reads like a label" not in issues("Returns earn returns")
     assert "repeat that same scene with the same" in planner.SYSTEM
+
+
+# ---------------- short #21 regressions ----------------
+def test_the_ai_is_told_exactly_what_comes_next(monkeypatch):
+    cat = json.load(open(config.CATALOG_FILE))
+    prompts = []
+    monkeypatch.setattr(llm, "chat_json", lambda system, user, **k: prompts.append(user) or {"topic": "x", "title": "x",
+                                                                                              "scenes": []})
+    for lesson in ("tvm-fv", "cb-npv", "cb-irr"):
+        planner.make_plan(cat, [], {}, brief={"category": "x", "lesson": lesson, "hook_style": "question", "mode": "t"})
+    fv, npv, irr = (next(p for p in prompts if f"Lesson: {t}" in p) for t in
+                    ("Future value", "Capital budgeting, part 1", "Capital budgeting, part 2"))
+    assert "not part of a series: don't mention a next part" in fv
+    assert 'next part, "Capital budgeting, part 2 of 2: IRR and when it misleads"' in npv
+    assert "last part of its series" in irr
+
+
+def test_slow_hooks_long_legends_and_card_formulas_are_sent_back():
+    plan = {"title": "t", "topic": "t", "scenes": [
+        {"type": "hook", "text": "h", "narration": "w " * 40},
+        {"type": "equation", "latex": "FV = PV(1+r)^n", "legend": [["PV", "present value (the starting amount today)"]],
+         "narration": "Future value equals present value times one plus r to the power of n, in plain words here."},
+        {"type": "point", "text": "Don't use PV×(1+r×n)", "narration": "w " * 20},
+        {"type": "growth", "principal": 5000, "rate": 0.07, "years": 25, "narration": "It grows to {final}."}]}
+    issues = " | ".join(planner._problems(plan))
+    assert "hook narration is 40 words" in issues and "legend meaning" in issues
+    assert "scene 3 puts a formula on a text card" in issues

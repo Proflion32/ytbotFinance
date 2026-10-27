@@ -15,7 +15,7 @@
       "id": "tvm-fv",
       "area": "quant",
       "title": "Future value and compounding",
-      "teach": "FV = PV(1+r)^n: what each symbol means, why returns earn returns, and how n drives the result. Equation scene, then a growth calculator on a lump sum over a long enough horizon (20+ years) that compounding visibly pulls away from simple interest; compare the two with {final} and {simple_final}. Exam trap: using simple interest, PV x (1 + r x n), instead of compounding; or mixing periods, like an annual rate with a number of months (r and n must use the same period)."
+      "teach": "FV = PV(1+r)^n. Define it precisely: future value is what an amount invested today will be worth at a set future date at a given rate (compounding is how it gets there; don't confuse the two). Explain what each symbol means, why returns earn returns, and how n drives the result. Equation scene, then a growth calculator on a lump sum over a long enough horizon (20+ years) that compounding visibly pulls away from simple interest; compare the two with {final} and {simple_final}. Exam trap: using simple interest, PV x (1 + r x n), instead of compounding; or mixing periods, like an annual rate with a number of months, which can badly overstate the result (r and n must use the same period)."
     },
     {
       "id": "tvm-pv",
