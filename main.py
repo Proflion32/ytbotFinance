@@ -65,6 +65,9 @@ def main():
     history = load_json(config.HISTORY_FILE, [])
     insights = load_json(config.INSIGHTS_FILE, {})
     catalog = load_json(config.CATALOG_FILE, {})
+    added = load_json(config.ADDED_LESSONS_FILE, [])     # kept apart so a catalog update never overwrites them
+    catalog["lessons"] = catalog.get("lessons", []) + [l for l in added if l["id"] not in
+                                                       {x["id"] for x in catalog.get("lessons", [])}]
     if args.once_a_day and not args.dry_run and any(h.get("date") == today() for h in history):
         print(f"[skip] today's video ({today()}) is already up; nothing to do")
         return
@@ -165,7 +168,7 @@ def main():
     })
     config.HISTORY_FILE.write_text(json.dumps(history, indent=2))
     if not args.plan and new_lesson and plan.get("lesson") == new_lesson["id"]:   # keep a new lesson once it's aired
-        config.CATALOG_FILE.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n")
+        config.ADDED_LESSONS_FILE.write_text(json.dumps(added + [new_lesson], indent=2, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ ASSETS_DIR = ROOT / "assets"
 HISTORY_FILE = DATA_DIR / "history.json"
 INSIGHTS_FILE = DATA_DIR / "insights.json"
 CATALOG_FILE = DATA_DIR / "catalog.json"
+ADDED_LESSONS_FILE = DATA_DIR / "added_lessons.json"   # lessons the bot wrote itself (its own record, like history)
 
 # --- LLM (Groq, OpenAI-compatible API) ---
 GROQ_API_KEY = _env("GROQ_API_KEY", "")
