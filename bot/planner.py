@@ -73,6 +73,8 @@ Scene types (use the scenes the idea needs, at most 10; every scene needs "type"
 - "outro": narration is ONE short sentence that sums up the takeaway. No call to action and no "text": the
      channel's standard sign-off is added automatically.
 Calculator scenes also offer their inputs as placeholders: {principal} {monthly} {amount} {rate} {years}.
+A calculator's rate input may be "{latest}" (or "{start}") when this video has a fred_chart of a percent series, so
+the calculator uses the real, current figure instead of an assumed one (e.g. inflation "rate": "{latest}").
 {multiple}, {ratio} and {multiple_N} already include the word "times" (they become e.g. "1.8 times"), so never write
 "times" after them. Money placeholders already include the dollar sign.
 Placeholders work in narration, in on-screen "text", in the video title and in the description, from any scene.
@@ -117,7 +119,8 @@ Rules:
 - NEVER state real-world facts or figures from memory: no company results, prices, index levels, interest or
   inflation rates, or dates of events. They go out of date and are often wrong. Real figures come ONLY from the
   fred_chart, sec_chart and company_compare placeholders, which are pulled live from official sources.
-- Whenever you mention a real figure, say what year or date it is from, using its year placeholder.
+- Whenever you mention a real figure, say what year or date it is from, using its year placeholder, and describe
+  it exactly as its series is defined (inflation is the change in prices over a year, not "this month").
 - You can't see the real data values yet, so don't build the story on a guess about them (like "Apple's margin is
   thin"). Set data scenes up neutrally ("let's look at the real numbers") and let the reveal make the point.
   A fact-checker rewrites claims to match the real numbers before the video is made.
@@ -748,13 +751,30 @@ def _sec_fmt(unit: str):
 CALCULATORS = {"growth", "compare_growth", "real_return", "present_value", "loan", "rule72", "inflation"} | NEW_CALCULATORS
 
 
+DATA_INPUT = re.compile(r"^\s*\{\s*(latest|start)\s*\}\s*$")
+
+
+def _use_data_inputs(s: dict, data: dict) -> dict:
+    """Replaces calculator inputs written as "{latest}" / "{start}" with that real-data figure (a percent, as a
+    decimal), so the calculator and the chart use the same number."""
+    out = dict(s)
+    for k, v in s.items():
+        m = DATA_INPUT.match(str(v)) if isinstance(v, str) else None
+        if m and m.group(1) in data:
+            out[k] = data[m.group(1)]
+    return out
+
+
 def _input_problems(scenes: list) -> list[str]:
     """Runs each calculator on its inputs (no network needed) so bad inputs are fixed before anything is made."""
     out = []
+    has_rate_data = any(s.get("type") == "fred_chart" and data_sources.FRED_SERIES.get(str(s.get("series", "")).upper(),
+                                                                                    {}).get("unit") == "%" for s in scenes)
+    stand_in = {"latest": 0.03, "start": 0.03} if has_rate_data else {}   # real values are fetched later
     for i, s in enumerate(scenes, 1):
         if s.get("type") in CALCULATORS:
             try:
-                _prepare(dict(s))
+                _prepare(_use_data_inputs(s, stand_in))
             except Exception as e:
                 out.append(f"scene {i} ({s['type']}) has unusable inputs ({e}). Inputs must be plain numbers you "
                            f"choose, like 0.03 for 3%; they can't use placeholders or formulas")
@@ -1235,7 +1255,15 @@ def _visual_key(s: dict):
 
 def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> dict:
     raw_scenes = plan.get("scenes") if isinstance(plan.get("scenes"), list) else []
-    scenes = [enrich_scene(dict(s)) for s in raw_scenes if isinstance(s, dict)]
+    raw_scenes = [dict(s) for s in raw_scenes if isinstance(s, dict)]
+    data_scenes = {i: enrich_scene(s) for i, s in enumerate(raw_scenes) if s.get("type") == "fred_chart"}
+    rates = {}   # the real percent figures, for calculators that use "{latest}" as their rate
+    for d in data_scenes.values():
+        if d.get("data", {}).get("unit") == "%":
+            rates.setdefault("latest", round(d["data"]["values"][-1] / 100, 4))
+            rates.setdefault("start", round(d["data"]["values"][0] / 100, 4))
+    scenes = [data_scenes[i] if i in data_scenes else enrich_scene(_use_data_inputs(s, rates))
+              for i, s in enumerate(raw_scenes)]
     for prev, s in zip(scenes, scenes[1:]):   # narration split over two scenes of the same chart: don't replay it
         if _visual_key(s) is not None and _visual_key(s) == _visual_key(prev):
             s["continues"] = True
@@ -1265,6 +1293,7 @@ def finalize(plan: dict, polish_script: bool = False, strict: bool = True) -> di
                     s[key] = "" if key == "title" else " ".join(PLACEHOLDER.sub("", s.get("title") or "").split()) \
                         or " ".join(re.sub(r"\S*\d\S*", "", s["narration"]).split()[:7])
                 s[key], _ = _fill(s[key], local, global_vals)
+                s[key] = re.sub(r"(\d) ?percent\s*%?", r"\1%", s[key]).replace("%%", "%")   # "4.0 percent%" -> "4.0%"
         tone = str(s.get("tone", "")).strip("[] ").lower()
         tone = config.TONE_ALIASES.get(tone, tone)
         if tone not in config.TONES:

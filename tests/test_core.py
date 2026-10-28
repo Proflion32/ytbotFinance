@@ -1326,3 +1326,33 @@ def test_a_fix_that_breaks_one_rule_is_kept_scene_by_scene(monkeypatch):
     assert out["verdict"] == "fixed-merged"
     assert scenes[2]["narration"].startswith("Falling inflation only means")      # the factual fix is kept
     assert "$700" not in scenes[1]["narration"] and "{real_value}" in scenes[1]["narration"]   # typed number dropped
+
+
+# ---------------- short #30 (inflation lesson) ----------------
+def test_on_screen_percent_is_never_doubled():
+    from tests.test_render import FAKE
+    p = _plan([{"type": "hook", "text": "CPI rose *{latest}%* - what about $1,000?", "narration": "word " * 20},
+               {"type": "fred_chart", "series": "CPIAUCSL", "narration": "It was {latest} in {latest_date}. " + "w " * 15},
+               {"type": "point", "text": "Prices keep rising", "narration": "w " * 20}])
+    import bot.data_sources as ds
+    old = ds.fred
+    ds.fred = FAKE["fred"]
+    try:
+        out = _fin(p)
+    finally:
+        ds.fred = old
+    assert "percent" not in out["scenes"][0]["text"] and "%%" not in out["scenes"][0]["text"]
+
+
+def test_a_calculator_can_use_the_real_inflation_figure(monkeypatch):
+    from tests.test_render import FAKE
+    monkeypatch.setattr(data_sources, "fred", FAKE["fred"])
+    scenes = [{"type": "hook", "text": "h", "narration": "w " * 20},
+              {"type": "fred_chart", "series": "CPIAUCSL", "narration": "It was {latest} in {latest_date}. " + "w " * 12},
+              {"type": "inflation", "amount": 1000, "rate": "{latest}", "years": 5,
+               "narration": "At {rate} a year, {amount} buys only {real_value} in five years."}]
+    assert not planner._input_problems(scenes)                         # accepted at planning time
+    out = _fin(_plan(scenes))
+    calc = out["scenes"][2]
+    latest = FAKE["fred"]("CPIAUCSL")["values"][-1] / 100
+    assert calc["type"] == "inflation" and abs(calc["params"]["rate"] - latest) < 1e-9

@@ -29,7 +29,7 @@ def highlight_markup(text: str, chars: int) -> str:
 
     def keep_together(m):   # a short highlighted phrase stays on one line; a long one may wrap between its words
         h = m.group(1).strip()
-        return h.replace(" ", nbsp) if len(h) <= chars + 5 else h
+        return h.replace(" ", nbsp) if len(h) <= chars + 2 else h
 
     plain = re.sub(r"\*([^*]+)\*", keep_together, text).replace("*", "")
     # keep maths in one piece: no line break inside brackets or next to an operator ("PV × (1 + r × n)")

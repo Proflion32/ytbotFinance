@@ -92,30 +92,5 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
-  },
-  {
-    "date": "2026-10-28",
-    "video_id": "AiJKjlcGc5E",
-    "title": "How CPI Inflation Erodes Your Money\u2019s Buying Power #Shorts",
-    "topic": "Inflation and purchasing power",
-    "lesson": "econ-inflation",
-    "category": "economics",
-    "hook_style": "real_data_reveal",
-    "primary_format": "fred_chart",
-    "scene_types": [
-      "hook",
-      "fred_chart",
-      "point",
-      "inflation",
-      "point",
-      "point",
-      "outro"
-    ],
-    "uses_real_data": true,
-    "duration_s": 50.5,
-    "length_bucket": "40_60s",
-    "selection_mode": "curriculum, hook:explore",
-    "privacy": "public",
-    "voice": "orpheus"
   }
 ]
