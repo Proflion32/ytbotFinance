@@ -2,10 +2,10 @@ name: daily-short
 
 on:
   schedule:
-    - cron: "0 9 * * *"    # 9am every day
-      timezone: "Asia/Singapore"
-    - cron: "0 15 * * *"   # 3pm retry: only makes a video if the 9am run didn't (failed, or GitHub skipped it)
-      timezone: "Asia/Singapore"
+        - cron: "47 3 * * *"   # main run
+          timezone: "Asia/Singapore"
+        - cron: "47 9 * * *"   # retry: only makes a video if the main run didn't
+          timezone: "Asia/Singapore"
   workflow_dispatch:
     inputs:
       dry_run:
