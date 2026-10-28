@@ -117,5 +117,30 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-10-29",
+    "video_id": "43acLBDSm3Y",
+    "title": "NPV Rule: Why Only Projects with Positive NPV Add Value #Shorts",
+    "topic": "Capital budgeting, part 1 of 2: the NPV rule",
+    "lesson": "cb-npv",
+    "category": "corporate",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "npv",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 66.5,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
