@@ -142,5 +142,32 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-10-30",
+    "video_id": "izLus979Kus",
+    "title": "What If Two Projects Show High IRR? The IRR Trap #Shorts",
+    "topic": "Capital budgeting",
+    "lesson": "cb-irr",
+    "category": "corporate",
+    "hook_style": "what_if",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "point",
+      "equation",
+      "point",
+      "npv",
+      "npv",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 81.5,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
