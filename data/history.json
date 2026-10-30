@@ -169,5 +169,33 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-10-31",
+    "video_id": "yBgURDdU6rM",
+    "title": "Revenue \u2260 Profit: Why Top\u2011Line Growth Doesn\u2019t Guarantee Earnings #Shorts",
+    "topic": "Revenue vs Net Income",
+    "lesson": "fsa-revenue-income",
+    "category": "fsa",
+    "hook_style": "myth_bust",
+    "primary_format": "sec_chart",
+    "scene_types": [
+      "hook",
+      "point",
+      "point",
+      "point",
+      "point",
+      "sec_chart",
+      "sec_chart",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 94.2,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
