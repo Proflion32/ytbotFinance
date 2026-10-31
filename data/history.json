@@ -20,7 +20,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "category:explore, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 50,
+      "avg_view_pct": 18.1,
+      "avg_view_s": 13.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-25..2026-10-28"
+    }
   },
   {
     "date": "2026-10-26",
@@ -193,6 +203,32 @@
     ],
     "uses_real_data": true,
     "duration_s": 94.2,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-01",
+    "video_id": "iBAosdoYWJg",
+    "title": "Find the Discount Rate with CAPM and Value a Stock with the Gordon Model #Shorts",
+    "topic": "Equity Valuation \u2013 Discount Rate and Gordon Growth Model",
+    "lesson": "eq-required-return",
+    "category": "equity",
+    "hook_style": "question",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "growth",
+      "equation",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 72.8,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
