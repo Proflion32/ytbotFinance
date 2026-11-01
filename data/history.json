@@ -53,7 +53,17 @@
     "length_bucket": "under_40s",
     "selection_mode": "category:explore, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 0,
+      "avg_view_pct": 0.0,
+      "avg_view_s": 0.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-26..2026-10-29"
+    }
   },
   {
     "date": "2026-10-26",
@@ -76,7 +86,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "category:explore, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 4,
+      "avg_view_pct": 53.4,
+      "avg_view_s": 37.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-26..2026-10-29"
+    }
   },
   {
     "date": "2026-10-27",
@@ -229,6 +249,31 @@
     ],
     "uses_real_data": false,
     "duration_s": 72.8,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-02",
+    "video_id": "7dhpU8WiN-Y",
+    "title": "Bond Pricing Part 1: PV of Cash Flows #Shorts",
+    "topic": "Fixed income: bond pricing",
+    "lesson": "fi-pricing",
+    "category": "fixed_income",
+    "hook_style": "surprising_number",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "bond",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 60.3,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
