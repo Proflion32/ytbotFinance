@@ -121,7 +121,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 28,
+      "avg_view_pct": 37.4,
+      "avg_view_s": 26.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-27..2026-10-30"
+    }
   },
   {
     "date": "2026-10-28",
@@ -146,7 +156,17 @@
     "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 6,
+      "avg_view_pct": 28.6,
+      "avg_view_s": 14.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-28..2026-10-31"
+    }
   },
   {
     "date": "2026-10-29",
@@ -171,7 +191,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 65,
+      "avg_view_pct": 32.2,
+      "avg_view_s": 21.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-28..2026-10-31"
+    }
   },
   {
     "date": "2026-10-30",
@@ -276,6 +306,32 @@
     "duration_s": 60.3,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-03",
+    "video_id": "7q_Za-VWc-o",
+    "title": "Bond Pricing Part 2: Premium, Discount & Par Explained #Shorts",
+    "topic": "Fixed income: bond pricing, yields and interest rate risk",
+    "lesson": "fi-premium-discount",
+    "category": "fixed_income",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "bond",
+      "bond",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 79.8,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
   }
