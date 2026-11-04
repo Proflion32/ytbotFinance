@@ -228,7 +228,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 400,
+      "avg_view_pct": 34.6,
+      "avg_view_s": 28.0,
+      "likes": 5,
+      "comments": 0,
+      "shares": 0,
+      "subs": 1,
+      "window": "2026-10-29..2026-11-01"
+    }
   },
   {
     "date": "2026-10-31",
@@ -330,6 +340,33 @@
     ],
     "uses_real_data": false,
     "duration_s": 79.8,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-04",
+    "video_id": "FnHH_aEm5KA",
+    "title": "Long Call Payoff vs Profit \u2013 The Breakeven Surprise #Shorts",
+    "topic": "Derivatives: option payoffs and profits",
+    "lesson": "dv-long-call",
+    "category": "derivatives",
+    "hook_style": "surprising_number",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "equation",
+      "option",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 78.7,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
