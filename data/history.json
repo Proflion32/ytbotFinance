@@ -266,7 +266,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 126,
+      "avg_view_pct": 39.2,
+      "avg_view_s": 37.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 1,
+      "window": "2026-10-30..2026-11-02"
+    }
   },
   {
     "date": "2026-11-01",
@@ -368,6 +378,30 @@
     "uses_real_data": false,
     "duration_s": 78.7,
     "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-05",
+    "video_id": "AuWwdhOzK5o",
+    "title": "How 2\u2011and\u201120 Fees Drain Hedge Fund Returns #Shorts",
+    "topic": "Alternative investments: fees and their effect on returns",
+    "lesson": "alt-fees",
+    "category": "alternatives",
+    "hook_style": "surprising_number",
+    "primary_format": "compare_growth",
+    "scene_types": [
+      "hook",
+      "point",
+      "compare_growth",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 37.5,
+    "length_bucket": "under_40s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
