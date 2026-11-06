@@ -440,5 +440,32 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-07",
+    "video_id": "PAicXCbratY",
+    "title": "Diversification Part 2: Negative Correlation Eliminates Risk #Shorts",
+    "topic": "Portfolio risk and diversification",
+    "lesson": "pm-negative-corr",
+    "category": "portfolio",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "portfolio",
+      "portfolio",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 86.4,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
