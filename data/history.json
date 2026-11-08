@@ -502,5 +502,32 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-09",
+    "video_id": "0dKoTn-hd_0",
+    "title": "Why the Fed Funds Rate Matters: The Surprising Impact #Shorts",
+    "topic": "Economics: inflation, interest rates and the business cycle",
+    "lesson": "econ-policy-rate",
+    "category": "economics",
+    "hook_style": "surprising_number",
+    "primary_format": "fred_chart",
+    "scene_types": [
+      "hook",
+      "point",
+      "fred_chart",
+      "point",
+      "growth",
+      "point",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 85.2,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
