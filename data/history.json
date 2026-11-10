@@ -373,7 +373,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 31,
+      "avg_view_pct": 53.7,
+      "avg_view_s": 42.0,
+      "likes": 1,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-03..2026-11-06"
+    }
   },
   {
     "date": "2026-11-04",
@@ -400,7 +410,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 10,
+      "avg_view_pct": 19.4,
+      "avg_view_s": 15.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-04..2026-11-07"
+    }
   },
   {
     "date": "2026-11-05",
@@ -527,6 +547,30 @@
     "duration_s": 85.2,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-10",
+    "video_id": "fPD0bgoY2Oc",
+    "title": "Net Profit Margin: Why Retail Beats Software on Sales #Shorts",
+    "topic": "Financial statement analysis: income statement and profitability",
+    "lesson": "fsa-net-margin",
+    "category": "fsa",
+    "hook_style": "real_data_reveal",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "equation",
+      "company_compare",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 55.2,
+    "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
   }
