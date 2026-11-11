@@ -1,145 +1,155 @@
 {
-  "updated": "2026-11-10",
-  "n_scored": 12,
+  "updated": "2026-11-11",
+  "n_scored": 13,
   "window_days": 4,
   "by_category": {
     "debt_and_loans": {
       "n": 1,
-      "mean_score": -0.385,
-      "shrunk_score": -0.128
+      "mean_score": -0.316,
+      "shrunk_score": -0.105
     },
     "company_financials": {
       "n": 1,
-      "mean_score": -1.88,
-      "shrunk_score": -0.627
+      "mean_score": -1.807,
+      "shrunk_score": -0.602
     },
     "inflation_and_rates": {
       "n": 1,
-      "mean_score": -0.139,
-      "shrunk_score": -0.046
+      "mean_score": -0.058,
+      "shrunk_score": -0.019
     },
     "quant": {
       "n": 1,
-      "mean_score": -0.062,
-      "shrunk_score": -0.021
+      "mean_score": 0.012,
+      "shrunk_score": 0.004
     },
     "economics": {
       "n": 1,
-      "mean_score": -0.658,
-      "shrunk_score": -0.219
+      "mean_score": -0.583,
+      "shrunk_score": -0.194
     },
     "corporate": {
       "n": 2,
-      "mean_score": 0.48,
-      "shrunk_score": 0.24
+      "mean_score": 0.554,
+      "shrunk_score": 0.277
     },
     "fsa": {
       "n": 1,
-      "mean_score": 0.947,
-      "shrunk_score": 0.316
+      "mean_score": 1.03,
+      "shrunk_score": 0.343
     },
     "equity": {
       "n": 1,
-      "mean_score": 0.468,
-      "shrunk_score": 0.156
+      "mean_score": 0.542,
+      "shrunk_score": 0.181
     },
     "fixed_income": {
       "n": 2,
-      "mean_score": 0.756,
-      "shrunk_score": 0.378
+      "mean_score": 0.836,
+      "shrunk_score": 0.418
     },
     "derivatives": {
       "n": 1,
-      "mean_score": -0.763,
-      "shrunk_score": -0.254
+      "mean_score": -0.691,
+      "shrunk_score": -0.23
+    },
+    "alternatives": {
+      "n": 1,
+      "mean_score": -0.91,
+      "shrunk_score": -0.303
     }
   },
   "by_hook_style": {
     "surprising_number": {
-      "n": 3,
-      "mean_score": -0.155,
-      "shrunk_score": -0.093
+      "n": 4,
+      "mean_score": -0.29,
+      "shrunk_score": -0.193
     },
     "what_if": {
       "n": 2,
-      "mean_score": -0.475,
-      "shrunk_score": -0.237
+      "mean_score": -0.4,
+      "shrunk_score": -0.2
     },
     "mistake_warning": {
       "n": 1,
-      "mean_score": -0.139,
-      "shrunk_score": -0.046
+      "mean_score": -0.058,
+      "shrunk_score": -0.019
     },
     "question": {
       "n": 2,
-      "mean_score": 0.203,
-      "shrunk_score": 0.102
+      "mean_score": 0.277,
+      "shrunk_score": 0.139
     },
     "real_data_reveal": {
       "n": 1,
-      "mean_score": -0.658,
-      "shrunk_score": -0.219
+      "mean_score": -0.583,
+      "shrunk_score": -0.194
     },
     "myth_bust": {
       "n": 3,
-      "mean_score": 0.602,
-      "shrunk_score": 0.361
+      "mean_score": 0.682,
+      "shrunk_score": 0.409
     }
   },
   "by_format": {
     "loan": {
       "n": 1,
-      "mean_score": -0.385,
-      "shrunk_score": -0.128
+      "mean_score": -0.316,
+      "shrunk_score": -0.105
     },
     "text": {
       "n": 1,
-      "mean_score": -1.88,
-      "shrunk_score": -0.627
+      "mean_score": -1.807,
+      "shrunk_score": -0.602
     },
     "equation": {
       "n": 8,
-      "mean_score": 0.247,
-      "shrunk_score": 0.198
+      "mean_score": 0.323,
+      "shrunk_score": 0.258
     },
     "fred_chart": {
       "n": 1,
-      "mean_score": -0.658,
-      "shrunk_score": -0.219
+      "mean_score": -0.583,
+      "shrunk_score": -0.194
     },
     "sec_chart": {
       "n": 1,
-      "mean_score": 0.947,
-      "shrunk_score": 0.316
+      "mean_score": 1.03,
+      "shrunk_score": 0.343
+    },
+    "compare_growth": {
+      "n": 1,
+      "mean_score": -0.91,
+      "shrunk_score": -0.303
     }
   },
   "by_real_data": {
     "False": {
-      "n": 10,
-      "mean_score": -0.029,
-      "shrunk_score": -0.024
+      "n": 11,
+      "mean_score": -0.041,
+      "shrunk_score": -0.035
     },
     "True": {
       "n": 2,
-      "mean_score": 0.144,
-      "shrunk_score": 0.072
+      "mean_score": 0.224,
+      "shrunk_score": 0.112
     }
   },
   "by_length": {
     "over_60s": {
       "n": 10,
-      "mean_score": 0.254,
-      "shrunk_score": 0.211
+      "mean_score": 0.33,
+      "shrunk_score": 0.275
     },
     "under_40s": {
-      "n": 1,
-      "mean_score": -1.88,
-      "shrunk_score": -0.627
+      "n": 2,
+      "mean_score": -1.359,
+      "shrunk_score": -0.679
     },
     "40_60s": {
       "n": 1,
-      "mean_score": -0.658,
-      "shrunk_score": -0.219
+      "mean_score": -0.583,
+      "shrunk_score": -0.194
     }
   },
   "top_videos": [
@@ -148,7 +158,7 @@
       "topic": "Revenue vs Net Income",
       "views": 126,
       "avg_view_pct": 39.2,
-      "score": 0.947,
+      "score": 1.03,
       "category": "fsa",
       "hook_style": "myth_bust"
     },
@@ -157,7 +167,7 @@
       "topic": "Capital budgeting",
       "views": 400,
       "avg_view_pct": 34.6,
-      "score": 0.93,
+      "score": 1.006,
       "category": "corporate",
       "hook_style": "what_if"
     },
@@ -166,7 +176,7 @@
       "topic": "Fixed income: bond pricing, yields and interest rate risk",
       "views": 31,
       "avg_view_pct": 53.7,
-      "score": 0.828,
+      "score": 0.914,
       "category": "fixed_income",
       "hook_style": "myth_bust"
     },
@@ -175,7 +185,7 @@
       "topic": "Fixed income: bond pricing",
       "views": 216,
       "avg_view_pct": 37.7,
-      "score": 0.683,
+      "score": 0.757,
       "category": "fixed_income",
       "hook_style": "surprising_number"
     },
@@ -184,28 +194,28 @@
       "topic": "Equity Valuation \u2013 Discount Rate and Gordon Growth Model",
       "views": 152,
       "avg_view_pct": 33.2,
-      "score": 0.468,
+      "score": 0.542,
       "category": "equity",
       "hook_style": "question"
     }
   ],
   "bottom_videos": [
     {
-      "title": "How CPI Inflation Erodes Your Money\u2019s Buying Power #Shorts",
-      "topic": "Inflation and purchasing power",
-      "views": 6,
-      "avg_view_pct": 28.6,
-      "score": -0.658,
-      "category": "economics",
-      "hook_style": "real_data_reveal"
-    },
-    {
       "title": "Long Call Payoff vs Profit \u2013 The Breakeven Surprise #Shorts",
       "topic": "Derivatives: option payoffs and profits",
       "views": 10,
       "avg_view_pct": 19.4,
-      "score": -0.763,
+      "score": -0.691,
       "category": "derivatives",
+      "hook_style": "surprising_number"
+    },
+    {
+      "title": "How 2\u2011and\u201120 Fees Drain Hedge Fund Returns #Shorts",
+      "topic": "Alternative investments: fees and their effect on returns",
+      "views": 4,
+      "avg_view_pct": 19.0,
+      "score": -0.91,
+      "category": "alternatives",
       "hook_style": "surprising_number"
     },
     {
@@ -213,7 +223,7 @@
       "topic": "company_financials",
       "views": 0,
       "avg_view_pct": 0.0,
-      "score": -1.88,
+      "score": -1.807,
       "category": "company_financials",
       "hook_style": "what_if"
     }

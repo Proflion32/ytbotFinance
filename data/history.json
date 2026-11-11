@@ -444,7 +444,17 @@
     "length_bucket": "under_40s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 4,
+      "avg_view_pct": 19.0,
+      "avg_view_s": 7.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-05..2026-11-08"
+    }
   },
   {
     "date": "2026-11-06",
@@ -570,6 +580,34 @@
     "uses_real_data": true,
     "duration_s": 55.2,
     "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-11",
+    "video_id": "jQe6Z-Ei2Yw",
+    "title": "What If Your Stock Pays Growing Dividends? Gordon Model Part 1 #Shorts",
+    "topic": "Equity investments: valuing shares",
+    "lesson": "eq-ddm",
+    "category": "equity",
+    "hook_style": "what_if",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "equation",
+      "point",
+      "ddm",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 78.5,
+    "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
