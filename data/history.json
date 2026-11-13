@@ -479,7 +479,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 5,
+      "avg_view_pct": 158.9,
+      "avg_view_s": 133.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-06..2026-11-09"
+    }
   },
   {
     "date": "2026-11-07",
@@ -506,7 +516,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 18,
+      "avg_view_pct": 45.3,
+      "avg_view_s": 39.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-06..2026-11-09"
+    }
   },
   {
     "date": "2026-11-08",
@@ -531,7 +551,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 121,
+      "avg_view_pct": 39.6,
+      "avg_view_s": 26.0,
+      "likes": 2,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-07..2026-11-10"
+    }
   },
   {
     "date": "2026-11-09",
@@ -607,6 +637,33 @@
     ],
     "uses_real_data": false,
     "duration_s": 78.5,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-13",
+    "video_id": "wn3G-kKQ0C4",
+    "title": "Long Put Payoff & Profit \u2013 Avoid the Unlimited\u2011Gain Mistake #Shorts",
+    "topic": "Derivatives: option payoff mechanics",
+    "lesson": "dv-long-put",
+    "category": "derivatives",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "equation",
+      "option",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 62.6,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
