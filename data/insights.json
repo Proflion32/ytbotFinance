@@ -1,6 +1,186 @@
 {
-  "updated": "2026-10-28",
-  "n_scored": 0,
+  "updated": "2026-11-14",
+  "n_scored": 5,
   "window_days": 4,
-  "note": "Need 4+ public videos with a completed 4-day window before steering; exploring evenly until then."
+  "by_category": {
+    "debt_and_loans": {
+      "n": 1,
+      "mean_score": 0.388,
+      "shrunk_score": 0.129
+    },
+    "company_financials": {
+      "n": 1,
+      "mean_score": -1.24,
+      "shrunk_score": -0.413
+    },
+    "inflation_and_rates": {
+      "n": 1,
+      "mean_score": 0.322,
+      "shrunk_score": 0.107
+    },
+    "quant": {
+      "n": 1,
+      "mean_score": 0.581,
+      "shrunk_score": 0.194
+    },
+    "economics": {
+      "n": 1,
+      "mean_score": -0.052,
+      "shrunk_score": -0.017
+    }
+  },
+  "by_hook_style": {
+    "surprising_number": {
+      "n": 1,
+      "mean_score": 0.388,
+      "shrunk_score": 0.129
+    },
+    "what_if": {
+      "n": 1,
+      "mean_score": -1.24,
+      "shrunk_score": -0.413
+    },
+    "mistake_warning": {
+      "n": 1,
+      "mean_score": 0.322,
+      "shrunk_score": 0.107
+    },
+    "question": {
+      "n": 1,
+      "mean_score": 0.581,
+      "shrunk_score": 0.194
+    },
+    "real_data_reveal": {
+      "n": 1,
+      "mean_score": -0.052,
+      "shrunk_score": -0.017
+    }
+  },
+  "by_format": {
+    "loan": {
+      "n": 1,
+      "mean_score": 0.388,
+      "shrunk_score": 0.129
+    },
+    "text": {
+      "n": 1,
+      "mean_score": -1.24,
+      "shrunk_score": -0.413
+    },
+    "equation": {
+      "n": 2,
+      "mean_score": 0.452,
+      "shrunk_score": 0.226
+    },
+    "fred_chart": {
+      "n": 1,
+      "mean_score": -0.052,
+      "shrunk_score": -0.017
+    }
+  },
+  "by_real_data": {
+    "False": {
+      "n": 4,
+      "mean_score": 0.013,
+      "shrunk_score": 0.008
+    },
+    "True": {
+      "n": 1,
+      "mean_score": -0.052,
+      "shrunk_score": -0.017
+    }
+  },
+  "by_length": {
+    "over_60s": {
+      "n": 3,
+      "mean_score": 0.43,
+      "shrunk_score": 0.258
+    },
+    "under_40s": {
+      "n": 1,
+      "mean_score": -1.24,
+      "shrunk_score": -0.413
+    },
+    "40_60s": {
+      "n": 1,
+      "mean_score": -0.052,
+      "shrunk_score": -0.017
+    }
+  },
+  "top_videos": [
+    {
+      "title": "Future Value: How Money Grows with Compounding #Shorts",
+      "topic": "Future Value and Compounding",
+      "views": 28,
+      "avg_view_pct": 37.4,
+      "score": 0.581,
+      "category": "quant",
+      "hook_style": "question"
+    },
+    {
+      "title": "How Much Interest a $300k Mortgage Really Costs #Shorts",
+      "topic": "mortgages",
+      "views": 50,
+      "avg_view_pct": 18.1,
+      "score": 0.388,
+      "category": "debt_and_loans",
+      "hook_style": "surprising_number"
+    },
+    {
+      "title": "How Ignoring Inflation Shrinks Your Savings #Shorts",
+      "topic": "inflation_and_rates",
+      "views": 4,
+      "avg_view_pct": 53.4,
+      "score": 0.322,
+      "category": "inflation_and_rates",
+      "hook_style": "mistake_warning"
+    },
+    {
+      "title": "How CPI Inflation Erodes Your Money\u2019s Buying Power #Shorts",
+      "topic": "Inflation and purchasing power",
+      "views": 6,
+      "avg_view_pct": 28.6,
+      "score": -0.052,
+      "category": "economics",
+      "hook_style": "real_data_reveal"
+    },
+    {
+      "title": "What If You Owned a High\u2011Margin Company? #Shorts",
+      "topic": "company_financials",
+      "views": 0,
+      "avg_view_pct": 0.0,
+      "score": -1.24,
+      "category": "company_financials",
+      "hook_style": "what_if"
+    }
+  ],
+  "bottom_videos": [
+    {
+      "title": "How Ignoring Inflation Shrinks Your Savings #Shorts",
+      "topic": "inflation_and_rates",
+      "views": 4,
+      "avg_view_pct": 53.4,
+      "score": 0.322,
+      "category": "inflation_and_rates",
+      "hook_style": "mistake_warning"
+    },
+    {
+      "title": "How CPI Inflation Erodes Your Money\u2019s Buying Power #Shorts",
+      "topic": "Inflation and purchasing power",
+      "views": 6,
+      "avg_view_pct": 28.6,
+      "score": -0.052,
+      "category": "economics",
+      "hook_style": "real_data_reveal"
+    },
+    {
+      "title": "What If You Owned a High\u2011Margin Company? #Shorts",
+      "topic": "company_financials",
+      "views": 0,
+      "avg_view_pct": 0.0,
+      "score": -1.24,
+      "category": "company_financials",
+      "hook_style": "what_if"
+    }
+  ]
 }

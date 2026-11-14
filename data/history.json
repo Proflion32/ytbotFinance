@@ -20,7 +20,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "category:explore, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 50,
+      "avg_view_pct": 18.1,
+      "avg_view_s": 13.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-25..2026-10-28"
+    }
   },
   {
     "date": "2026-10-26",
@@ -43,7 +53,17 @@
     "length_bucket": "under_40s",
     "selection_mode": "category:explore, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 0,
+      "avg_view_pct": 0.0,
+      "avg_view_s": 0.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-26..2026-10-29"
+    }
   },
   {
     "date": "2026-10-26",
@@ -66,7 +86,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "category:explore, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 4,
+      "avg_view_pct": 53.4,
+      "avg_view_s": 37.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-26..2026-10-29"
+    }
   },
   {
     "date": "2026-10-27",
@@ -91,7 +121,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 28,
+      "avg_view_pct": 37.4,
+      "avg_view_s": 26.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-27..2026-10-30"
+    }
   },
   {
     "date": "2026-10-28",
@@ -115,6 +155,41 @@
     "duration_s": 50.5,
     "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus",
+    "metrics": {
+      "views": 6,
+      "avg_view_pct": 28.6,
+      "avg_view_s": 14.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-10-28..2026-10-31"
+    }
+  },
+  {
+    "date": "2026-11-14",
+    "video_id": "oGCYtXf4IMU",
+    "title": "NPV Rule: Why Positive NPV Means Value Added (Part 1) #Shorts",
+    "topic": "Capital budgeting, part 1 of 2: the NPV rule",
+    "lesson": "cb-npv",
+    "category": "corporate",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "npv",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 74.2,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
   }
