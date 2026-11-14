@@ -192,5 +192,32 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-15",
+    "video_id": "NnxjVesjkIg",
+    "title": "IRR Myth Busted: When It Misleads in Capital Budgeting #Shorts",
+    "topic": "Capital budgeting \u2013 IRR and its pitfalls",
+    "lesson": "cb-irr",
+    "category": "corporate",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "npv",
+      "npv",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 84.0,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
