@@ -1356,3 +1356,18 @@ def test_a_calculator_can_use_the_real_inflation_figure(monkeypatch):
     calc = out["scenes"][2]
     latest = FAKE["fred"]("CPIAUCSL")["values"][-1] / 100
     assert calc["type"] == "inflation" and abs(calc["params"]["rate"] - latest) < 1e-9
+
+
+def test_review_survives_a_list_reply(monkeypatch):
+    """Run of 12 Nov: the fact-check AI answered with a JSON list and the run crashed."""
+    from bot import planner
+    monkeypatch.setattr(planner.llm, "chat_json", lambda *a, **k: [{"x": 1}, {"y": 2}])
+    out = planner.review([{"type": "point", "narration": "Hello there.", "text": "Hello"}], {}, {"title": "t"})
+    assert out["verdict"] == "skipped"
+
+
+def test_ddm_accepts_other_names_for_its_inputs():
+    from bot import planner
+    s = {"type": "ddm", "d0": 2, "discount_rate": 0.08, "g": 0.05, "narration": "x"}
+    planner._prepare(s)
+    assert round(s["result"]["value"], 2) == 70.0

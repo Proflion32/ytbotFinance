@@ -847,6 +847,10 @@ def _new_calculator(t: str, s: dict):
 
 
 AMOUNT_TYPES, PRINCIPAL_TYPES = {"inflation", "present_value"}, {"growth", "real_return", "loan"}
+INPUT_ALIASES = {"ddm": {"dividend": ("d0", "D0", "dividend_paid", "last_dividend", "current_dividend",
+                                      "dividend_per_share", "annual_dividend", "dividend_just_paid"),
+                         "required_return": ("discount_rate", "cost_of_equity", "required_rate", "r"),
+                         "growth_rate": ("growth", "dividend_growth", "g")}}
 
 
 def _prepare(s: dict) -> dict:
@@ -856,6 +860,12 @@ def _prepare(s: dict) -> dict:
         s["amount"] = s["principal"]          # the AI often says principal where these calculators take amount
     if t in PRINCIPAL_TYPES and s.get("principal") in (None, "") and s.get("amount") not in (None, ""):
         s["principal"] = s["amount"]
+    for key, others in INPUT_ALIASES.get(t, {}).items():   # other names the AI uses for the same input
+        if s.get(key) in (None, ""):
+            for other in others:
+                if s.get(other) not in (None, ""):
+                    s[key] = s[other]
+                    break
     if t == "growth":
         p = _growth_params(s)
         res = finance.growth(p["principal"], p["rate"], p["years"], p["monthly"])
@@ -1138,6 +1148,11 @@ def review(scenes: list, global_vals: dict, plan: dict) -> dict:
         except Exception as e:
             print(f"[plan] story check unavailable ({e}); keeping the draft")
             return {"verdict": "skipped", "problems": [str(e)[:200]]}
+        if isinstance(out, list) and len(out) == 1:
+            out = out[0]                       # the AI sometimes wraps its answer in a list
+        if not isinstance(out, dict):          # not the format asked for: the checked draft is still usable
+            print("[plan] story check replied in the wrong format; keeping the draft")
+            return {"verdict": "skipped", "problems": ["fact-check reply wasn't in the expected format"]}
         verdict = str(out.get("verdict", "")).strip().lower()
         problems = [str(p) for p in (out.get("problems") or [])][:8]
         if verdict == "broken":

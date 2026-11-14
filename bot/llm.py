@@ -107,7 +107,12 @@ def chat_json(system: str, user: str, temperature: float = 0.8, attempts: int = 
             if choice.get("finish_reason") == "length":
                 effort = "low"  # spent the budget thinking; think less next time
                 raise RuntimeError("output cut off at token limit")
-            return _extract_json(choice["message"]["content"])
+            out = _extract_json(choice["message"]["content"])
+            if isinstance(out, list) and len(out) == 1 and isinstance(out[0], dict):
+                out = out[0]                  # an answer wrapped in a list
+            if not isinstance(out, dict):     # asked for an object; ask again rather than crash the caller
+                raise RuntimeError(f"reply was a JSON {type(out).__name__}, not an object")
+            return out
         except Exception as e:
             last_err = e
             print(f"[llm] attempt {attempt + 1} with {model} failed: {e}")

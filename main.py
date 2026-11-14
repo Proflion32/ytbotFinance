@@ -102,8 +102,9 @@ def main():
             try:
                 plan = planner.finalize(raw, polish_script=True)  # fact-check + polish against the real numbers
                 break
-            except planner.PlanError as e:
-                print(f"[plan] rejected ({e}); writing a new plan")
+            except Exception as e:   # a rejected plan, or anything unexpected: never lose the day's video to it
+                kind = "rejected" if isinstance(e, planner.PlanError) else f"failed unexpectedly: {type(e).__name__}"
+                print(f"[plan] {kind} ({e}); writing a new plan")
                 if attempt == 2:
                     raise
                 if attempt == 0:

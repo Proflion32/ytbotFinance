@@ -2,10 +2,12 @@ name: daily-short
 
 on:
   schedule:
-        - cron: "47 3 * * *"   # main run
-          timezone: "Asia/Singapore"
-        - cron: "47 9 * * *"   # retry: only makes a video if the main run didn't
-          timezone: "Asia/Singapore"
+    # GitHub has been starting these runs about 5 hours late, so they're set early to land around 9am.
+    # Off-the-hour minutes, because the top of each hour is GitHub's busiest (and most delayed) time.
+    - cron: "47 3 * * *"   # main run
+      timezone: "Asia/Singapore"
+    - cron: "47 9 * * *"   # retry: only makes a video if the main run didn't (failed, or GitHub skipped it)
+      timezone: "Asia/Singapore"
   workflow_dispatch:
     inputs:
       dry_run:
