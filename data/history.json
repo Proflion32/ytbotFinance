@@ -219,5 +219,32 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-16",
+    "video_id": "BQu6NB1VWLc",
+    "title": "Revenue vs Net Income: Why a Bigger Top Line Doesn't Mean More Profit #Shorts",
+    "topic": "Financial statement analysis: income statement and profitability",
+    "lesson": "fsa-revenue-income",
+    "category": "fsa",
+    "hook_style": "surprising_number",
+    "primary_format": "sec_chart",
+    "scene_types": [
+      "hook",
+      "point",
+      "sec_chart",
+      "sec_chart",
+      "point",
+      "equation",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 59.1,
+    "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
