@@ -246,5 +246,32 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-17",
+    "video_id": "TOrfFc3PzcM",
+    "title": "Dividend Discount Model Part 1 \u2013 Gordon Growth Formula #Shorts",
+    "topic": "Equity investments: valuing shares",
+    "lesson": "eq-ddm",
+    "category": "equity",
+    "hook_style": "question",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "equation",
+      "ddm",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 72.6,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
