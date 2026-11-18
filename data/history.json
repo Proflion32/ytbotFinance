@@ -273,5 +273,32 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-18",
+    "video_id": "bFra0mIooEI",
+    "title": "Dividend Discount Model Part 2 \u2013 Why Small Changes Swing Value #Shorts",
+    "topic": "Equity investments: valuing shares",
+    "lesson": "eq-ddm-sensitivity",
+    "category": "equity",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "ddm",
+      "ddm",
+      "ddm",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 92.0,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
