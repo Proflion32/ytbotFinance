@@ -300,5 +300,29 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-19",
+    "video_id": "sLrwn5h8ufw",
+    "title": "Bond Pricing Part 1 \u2013 PV of Cash Flows #Shorts",
+    "topic": "Fixed income: bond pricing, yields and interest rate risk",
+    "lesson": "fi-pricing",
+    "category": "fixed_income",
+    "hook_style": "what_if",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "bond",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 64.0,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
