@@ -1,184 +1,194 @@
 {
-  "updated": "2026-11-19",
-  "n_scored": 5,
+  "updated": "2026-11-20",
+  "n_scored": 7,
   "window_days": 4,
   "by_category": {
     "debt_and_loans": {
       "n": 1,
-      "mean_score": 0.388,
-      "shrunk_score": 0.129
+      "mean_score": 0.134,
+      "shrunk_score": 0.045
     },
     "company_financials": {
       "n": 1,
-      "mean_score": -1.24,
-      "shrunk_score": -0.413
+      "mean_score": -1.174,
+      "shrunk_score": -0.391
     },
     "inflation_and_rates": {
       "n": 1,
-      "mean_score": 0.322,
-      "shrunk_score": 0.107
+      "mean_score": -0.455,
+      "shrunk_score": -0.152
     },
     "quant": {
       "n": 1,
-      "mean_score": 0.581,
-      "shrunk_score": 0.194
+      "mean_score": 0.033,
+      "shrunk_score": 0.011
     },
     "economics": {
       "n": 1,
-      "mean_score": -0.052,
-      "shrunk_score": -0.017
+      "mean_score": -0.448,
+      "shrunk_score": -0.149
+    },
+    "corporate": {
+      "n": 2,
+      "mean_score": 0.955,
+      "shrunk_score": 0.477
     }
   },
   "by_hook_style": {
     "surprising_number": {
       "n": 1,
-      "mean_score": 0.388,
-      "shrunk_score": 0.129
+      "mean_score": 0.134,
+      "shrunk_score": 0.045
     },
     "what_if": {
       "n": 1,
-      "mean_score": -1.24,
-      "shrunk_score": -0.413
+      "mean_score": -1.174,
+      "shrunk_score": -0.391
     },
     "mistake_warning": {
       "n": 1,
-      "mean_score": 0.322,
-      "shrunk_score": 0.107
+      "mean_score": -0.455,
+      "shrunk_score": -0.152
     },
     "question": {
       "n": 1,
-      "mean_score": 0.581,
-      "shrunk_score": 0.194
+      "mean_score": 0.033,
+      "shrunk_score": 0.011
     },
     "real_data_reveal": {
       "n": 1,
-      "mean_score": -0.052,
-      "shrunk_score": -0.017
+      "mean_score": -0.448,
+      "shrunk_score": -0.149
+    },
+    "myth_bust": {
+      "n": 2,
+      "mean_score": 0.955,
+      "shrunk_score": 0.477
     }
   },
   "by_format": {
     "loan": {
       "n": 1,
-      "mean_score": 0.388,
-      "shrunk_score": 0.129
+      "mean_score": 0.134,
+      "shrunk_score": 0.045
     },
     "text": {
       "n": 1,
-      "mean_score": -1.24,
-      "shrunk_score": -0.413
+      "mean_score": -1.174,
+      "shrunk_score": -0.391
     },
     "equation": {
-      "n": 2,
-      "mean_score": 0.452,
-      "shrunk_score": 0.226
+      "n": 4,
+      "mean_score": 0.372,
+      "shrunk_score": 0.248
     },
     "fred_chart": {
       "n": 1,
-      "mean_score": -0.052,
-      "shrunk_score": -0.017
+      "mean_score": -0.448,
+      "shrunk_score": -0.149
     }
   },
   "by_real_data": {
     "False": {
-      "n": 4,
-      "mean_score": 0.013,
-      "shrunk_score": 0.008
+      "n": 6,
+      "mean_score": 0.075,
+      "shrunk_score": 0.056
     },
     "True": {
       "n": 1,
-      "mean_score": -0.052,
-      "shrunk_score": -0.017
+      "mean_score": -0.448,
+      "shrunk_score": -0.149
     }
   },
   "by_length": {
     "over_60s": {
-      "n": 3,
-      "mean_score": 0.43,
-      "shrunk_score": 0.258
+      "n": 5,
+      "mean_score": 0.324,
+      "shrunk_score": 0.232
     },
     "under_40s": {
       "n": 1,
-      "mean_score": -1.24,
-      "shrunk_score": -0.413
+      "mean_score": -1.174,
+      "shrunk_score": -0.391
     },
     "40_60s": {
       "n": 1,
-      "mean_score": -0.052,
-      "shrunk_score": -0.017
+      "mean_score": -0.448,
+      "shrunk_score": -0.149
     }
   },
   "top_videos": [
     {
-      "title": "Future Value: How Money Grows with Compounding #Shorts",
-      "topic": "Future Value and Compounding",
-      "views": 28,
-      "avg_view_pct": 37.4,
-      "score": 0.581,
-      "category": "quant",
-      "hook_style": "question"
+      "title": "NPV Rule: Why Positive NPV Means Value Added (Part 1) #Shorts",
+      "topic": "Capital budgeting, part 1 of 2: the NPV rule",
+      "views": 36,
+      "avg_view_pct": 274.6,
+      "score": 1.627,
+      "category": "corporate",
+      "hook_style": "myth_bust"
+    },
+    {
+      "title": "IRR Myth Busted: When It Misleads in Capital Budgeting #Shorts",
+      "topic": "Capital budgeting \u2013 IRR and its pitfalls",
+      "views": 72,
+      "avg_view_pct": 27.4,
+      "score": 0.283,
+      "category": "corporate",
+      "hook_style": "myth_bust"
     },
     {
       "title": "How Much Interest a $300k Mortgage Really Costs #Shorts",
       "topic": "mortgages",
       "views": 50,
       "avg_view_pct": 18.1,
-      "score": 0.388,
+      "score": 0.134,
       "category": "debt_and_loans",
       "hook_style": "surprising_number"
     },
     {
-      "title": "How Ignoring Inflation Shrinks Your Savings #Shorts",
-      "topic": "inflation_and_rates",
-      "views": 4,
-      "avg_view_pct": 53.4,
-      "score": 0.322,
-      "category": "inflation_and_rates",
-      "hook_style": "mistake_warning"
+      "title": "Future Value: How Money Grows with Compounding #Shorts",
+      "topic": "Future Value and Compounding",
+      "views": 28,
+      "avg_view_pct": 37.4,
+      "score": 0.033,
+      "category": "quant",
+      "hook_style": "question"
     },
     {
       "title": "How CPI Inflation Erodes Your Money\u2019s Buying Power #Shorts",
       "topic": "Inflation and purchasing power",
       "views": 6,
       "avg_view_pct": 28.6,
-      "score": -0.052,
+      "score": -0.448,
       "category": "economics",
       "hook_style": "real_data_reveal"
-    },
-    {
-      "title": "What If You Owned a High\u2011Margin Company? #Shorts",
-      "topic": "company_financials",
-      "views": 0,
-      "avg_view_pct": 0.0,
-      "score": -1.24,
-      "category": "company_financials",
-      "hook_style": "what_if"
     }
   ],
   "bottom_videos": [
     {
-      "title": "How Ignoring Inflation Shrinks Your Savings #Shorts",
-      "topic": "inflation_and_rates",
-      "views": 4,
-      "avg_view_pct": 53.4,
-      "score": 0.322,
-      "category": "inflation_and_rates",
-      "hook_style": "mistake_warning"
-    },
-    {
       "title": "How CPI Inflation Erodes Your Money\u2019s Buying Power #Shorts",
       "topic": "Inflation and purchasing power",
       "views": 6,
       "avg_view_pct": 28.6,
-      "score": -0.052,
+      "score": -0.448,
       "category": "economics",
       "hook_style": "real_data_reveal"
+    },
+    {
+      "title": "How Ignoring Inflation Shrinks Your Savings #Shorts",
+      "topic": "inflation_and_rates",
+      "views": 4,
+      "avg_view_pct": 53.4,
+      "score": -0.455,
+      "category": "inflation_and_rates",
+      "hook_style": "mistake_warning"
     },
     {
       "title": "What If You Owned a High\u2011Margin Company? #Shorts",
       "topic": "company_financials",
       "views": 0,
       "avg_view_pct": 0.0,
-      "score": -1.24,
+      "score": -1.174,
       "category": "company_financials",
       "hook_style": "what_if"
     }

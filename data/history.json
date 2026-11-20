@@ -191,7 +191,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 36,
+      "avg_view_pct": 274.6,
+      "avg_view_s": 205.0,
+      "likes": 1,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-14..2026-11-17"
+    }
   },
   {
     "date": "2026-11-15",
@@ -218,7 +228,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 72,
+      "avg_view_pct": 27.4,
+      "avg_view_s": 23.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-14..2026-11-17"
+    }
   },
   {
     "date": "2026-11-16",
@@ -320,6 +340,33 @@
     ],
     "uses_real_data": false,
     "duration_s": 64.0,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-20",
+    "video_id": "zrofmOnvu0U",
+    "title": "Bond Pricing Part 2 \u2013 Premium, Discount & Par #Shorts",
+    "topic": "Fixed income \u2013 bond pricing and yield relationships",
+    "lesson": "fi-premium-discount",
+    "category": "fixed_income",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "bond",
+      "point",
+      "bond",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 84.7,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
