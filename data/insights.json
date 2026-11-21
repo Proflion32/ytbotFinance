@@ -1,120 +1,130 @@
 {
-  "updated": "2026-11-20",
-  "n_scored": 7,
+  "updated": "2026-11-21",
+  "n_scored": 8,
   "window_days": 4,
   "by_category": {
     "debt_and_loans": {
       "n": 1,
-      "mean_score": 0.134,
-      "shrunk_score": 0.045
+      "mean_score": 0.086,
+      "shrunk_score": 0.029
     },
     "company_financials": {
       "n": 1,
-      "mean_score": -1.174,
-      "shrunk_score": -0.391
+      "mean_score": -1.268,
+      "shrunk_score": -0.423
     },
     "inflation_and_rates": {
       "n": 1,
-      "mean_score": -0.455,
-      "shrunk_score": -0.152
+      "mean_score": -0.518,
+      "shrunk_score": -0.173
     },
     "quant": {
       "n": 1,
-      "mean_score": 0.033,
-      "shrunk_score": 0.011
+      "mean_score": -0.015,
+      "shrunk_score": -0.005
     },
     "economics": {
       "n": 1,
-      "mean_score": -0.448,
-      "shrunk_score": -0.149
+      "mean_score": -0.514,
+      "shrunk_score": -0.171
     },
     "corporate": {
       "n": 2,
-      "mean_score": 0.955,
-      "shrunk_score": 0.477
+      "mean_score": 0.959,
+      "shrunk_score": 0.479
+    },
+    "fsa": {
+      "n": 1,
+      "mean_score": 0.312,
+      "shrunk_score": 0.104
     }
   },
   "by_hook_style": {
     "surprising_number": {
-      "n": 1,
-      "mean_score": 0.134,
-      "shrunk_score": 0.045
+      "n": 2,
+      "mean_score": 0.199,
+      "shrunk_score": 0.1
     },
     "what_if": {
       "n": 1,
-      "mean_score": -1.174,
-      "shrunk_score": -0.391
+      "mean_score": -1.268,
+      "shrunk_score": -0.423
     },
     "mistake_warning": {
       "n": 1,
-      "mean_score": -0.455,
-      "shrunk_score": -0.152
+      "mean_score": -0.518,
+      "shrunk_score": -0.173
     },
     "question": {
       "n": 1,
-      "mean_score": 0.033,
-      "shrunk_score": 0.011
+      "mean_score": -0.015,
+      "shrunk_score": -0.005
     },
     "real_data_reveal": {
       "n": 1,
-      "mean_score": -0.448,
-      "shrunk_score": -0.149
+      "mean_score": -0.514,
+      "shrunk_score": -0.171
     },
     "myth_bust": {
       "n": 2,
-      "mean_score": 0.955,
-      "shrunk_score": 0.477
+      "mean_score": 0.959,
+      "shrunk_score": 0.479
     }
   },
   "by_format": {
     "loan": {
       "n": 1,
-      "mean_score": 0.134,
-      "shrunk_score": 0.045
+      "mean_score": 0.086,
+      "shrunk_score": 0.029
     },
     "text": {
       "n": 1,
-      "mean_score": -1.174,
-      "shrunk_score": -0.391
+      "mean_score": -1.268,
+      "shrunk_score": -0.423
     },
     "equation": {
       "n": 4,
-      "mean_score": 0.372,
-      "shrunk_score": 0.248
+      "mean_score": 0.346,
+      "shrunk_score": 0.231
     },
     "fred_chart": {
       "n": 1,
-      "mean_score": -0.448,
-      "shrunk_score": -0.149
+      "mean_score": -0.514,
+      "shrunk_score": -0.171
+    },
+    "sec_chart": {
+      "n": 1,
+      "mean_score": 0.312,
+      "shrunk_score": 0.104
     }
   },
   "by_real_data": {
     "False": {
       "n": 6,
-      "mean_score": 0.075,
-      "shrunk_score": 0.056
+      "mean_score": 0.034,
+      "shrunk_score": 0.025
     },
     "True": {
-      "n": 1,
-      "mean_score": -0.448,
-      "shrunk_score": -0.149
+      "n": 2,
+      "mean_score": -0.101,
+      "shrunk_score": -0.051
     }
   },
   "by_length": {
     "over_60s": {
       "n": 5,
-      "mean_score": 0.324,
-      "shrunk_score": 0.232
+      "mean_score": 0.294,
+      "shrunk_score": 0.21
     },
     "under_40s": {
       "n": 1,
-      "mean_score": -1.174,
-      "shrunk_score": -0.391
+      "mean_score": -1.268,
+      "shrunk_score": -0.423
     },
     "40_60s": {
-      "n": 1,
-      "mean_score": -0.448,
-      "shrunk_score": -0.149
+      "n": 2,
+      "mean_score": -0.101,
+      "shrunk_score": -0.051
     }
   },
   "top_videos": [
@@ -123,16 +133,25 @@
       "topic": "Capital budgeting, part 1 of 2: the NPV rule",
       "views": 36,
       "avg_view_pct": 274.6,
-      "score": 1.627,
+      "score": 1.675,
       "category": "corporate",
       "hook_style": "myth_bust"
+    },
+    {
+      "title": "Revenue vs Net Income: Why a Bigger Top Line Doesn't Mean More Profit #Shorts",
+      "topic": "Financial statement analysis: income statement and profitability",
+      "views": 41,
+      "avg_view_pct": 86.2,
+      "score": 0.312,
+      "category": "fsa",
+      "hook_style": "surprising_number"
     },
     {
       "title": "IRR Myth Busted: When It Misleads in Capital Budgeting #Shorts",
       "topic": "Capital budgeting \u2013 IRR and its pitfalls",
       "views": 72,
       "avg_view_pct": 27.4,
-      "score": 0.283,
+      "score": 0.242,
       "category": "corporate",
       "hook_style": "myth_bust"
     },
@@ -141,7 +160,7 @@
       "topic": "mortgages",
       "views": 50,
       "avg_view_pct": 18.1,
-      "score": 0.134,
+      "score": 0.086,
       "category": "debt_and_loans",
       "hook_style": "surprising_number"
     },
@@ -150,18 +169,9 @@
       "topic": "Future Value and Compounding",
       "views": 28,
       "avg_view_pct": 37.4,
-      "score": 0.033,
+      "score": -0.015,
       "category": "quant",
       "hook_style": "question"
-    },
-    {
-      "title": "How CPI Inflation Erodes Your Money\u2019s Buying Power #Shorts",
-      "topic": "Inflation and purchasing power",
-      "views": 6,
-      "avg_view_pct": 28.6,
-      "score": -0.448,
-      "category": "economics",
-      "hook_style": "real_data_reveal"
     }
   ],
   "bottom_videos": [
@@ -170,7 +180,7 @@
       "topic": "Inflation and purchasing power",
       "views": 6,
       "avg_view_pct": 28.6,
-      "score": -0.448,
+      "score": -0.514,
       "category": "economics",
       "hook_style": "real_data_reveal"
     },
@@ -179,7 +189,7 @@
       "topic": "inflation_and_rates",
       "views": 4,
       "avg_view_pct": 53.4,
-      "score": -0.455,
+      "score": -0.518,
       "category": "inflation_and_rates",
       "hook_style": "mistake_warning"
     },
@@ -188,7 +198,7 @@
       "topic": "company_financials",
       "views": 0,
       "avg_view_pct": 0.0,
-      "score": -1.174,
+      "score": -1.268,
       "category": "company_financials",
       "hook_style": "what_if"
     }
