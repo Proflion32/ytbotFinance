@@ -406,5 +406,30 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-22",
+    "video_id": "YuLKNlNBncc",
+    "title": "How a 2 and 20 fee can eat most of your hedge fund returns #Shorts",
+    "topic": "Alternative investments: fees and their effect on returns",
+    "lesson": "alt-fees",
+    "category": "alternatives",
+    "hook_style": "surprising_number",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "compare_growth",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 72.2,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
