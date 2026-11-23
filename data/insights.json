@@ -1,130 +1,135 @@
 {
-  "updated": "2026-11-21",
-  "n_scored": 8,
+  "updated": "2026-11-23",
+  "n_scored": 9,
   "window_days": 4,
   "by_category": {
     "debt_and_loans": {
       "n": 1,
-      "mean_score": 0.086,
-      "shrunk_score": 0.029
+      "mean_score": 0.085,
+      "shrunk_score": 0.028
     },
     "company_financials": {
       "n": 1,
-      "mean_score": -1.268,
-      "shrunk_score": -0.423
+      "mean_score": -1.333,
+      "shrunk_score": -0.444
     },
     "inflation_and_rates": {
       "n": 1,
-      "mean_score": -0.518,
-      "shrunk_score": -0.173
+      "mean_score": -0.547,
+      "shrunk_score": -0.182
     },
     "quant": {
       "n": 1,
-      "mean_score": -0.015,
-      "shrunk_score": -0.005
+      "mean_score": -0.021,
+      "shrunk_score": -0.007
     },
     "economics": {
       "n": 1,
-      "mean_score": -0.514,
-      "shrunk_score": -0.171
+      "mean_score": -0.544,
+      "shrunk_score": -0.181
     },
     "corporate": {
       "n": 2,
-      "mean_score": 0.959,
-      "shrunk_score": 0.479
+      "mean_score": 1.003,
+      "shrunk_score": 0.502
     },
     "fsa": {
       "n": 1,
-      "mean_score": 0.312,
-      "shrunk_score": 0.104
+      "mean_score": 0.323,
+      "shrunk_score": 0.108
+    },
+    "equity": {
+      "n": 1,
+      "mean_score": 0.03,
+      "shrunk_score": 0.01
     }
   },
   "by_hook_style": {
     "surprising_number": {
       "n": 2,
-      "mean_score": 0.199,
-      "shrunk_score": 0.1
+      "mean_score": 0.204,
+      "shrunk_score": 0.102
     },
     "what_if": {
       "n": 1,
-      "mean_score": -1.268,
-      "shrunk_score": -0.423
+      "mean_score": -1.333,
+      "shrunk_score": -0.444
     },
     "mistake_warning": {
       "n": 1,
-      "mean_score": -0.518,
-      "shrunk_score": -0.173
+      "mean_score": -0.547,
+      "shrunk_score": -0.182
     },
     "question": {
-      "n": 1,
-      "mean_score": -0.015,
-      "shrunk_score": -0.005
+      "n": 2,
+      "mean_score": 0.004,
+      "shrunk_score": 0.002
     },
     "real_data_reveal": {
       "n": 1,
-      "mean_score": -0.514,
-      "shrunk_score": -0.171
+      "mean_score": -0.544,
+      "shrunk_score": -0.181
     },
     "myth_bust": {
       "n": 2,
-      "mean_score": 0.959,
-      "shrunk_score": 0.479
+      "mean_score": 1.003,
+      "shrunk_score": 0.502
     }
   },
   "by_format": {
     "loan": {
       "n": 1,
-      "mean_score": 0.086,
-      "shrunk_score": 0.029
+      "mean_score": 0.085,
+      "shrunk_score": 0.028
     },
     "text": {
       "n": 1,
-      "mean_score": -1.268,
-      "shrunk_score": -0.423
+      "mean_score": -1.333,
+      "shrunk_score": -0.444
     },
     "equation": {
-      "n": 4,
-      "mean_score": 0.346,
-      "shrunk_score": 0.231
-    },
-    "fred_chart": {
-      "n": 1,
-      "mean_score": -0.514,
-      "shrunk_score": -0.171
-    },
-    "sec_chart": {
-      "n": 1,
-      "mean_score": 0.312,
-      "shrunk_score": 0.104
-    }
-  },
-  "by_real_data": {
-    "False": {
-      "n": 6,
-      "mean_score": 0.034,
-      "shrunk_score": 0.025
-    },
-    "True": {
-      "n": 2,
-      "mean_score": -0.101,
-      "shrunk_score": -0.051
-    }
-  },
-  "by_length": {
-    "over_60s": {
       "n": 5,
       "mean_score": 0.294,
       "shrunk_score": 0.21
     },
+    "fred_chart": {
+      "n": 1,
+      "mean_score": -0.544,
+      "shrunk_score": -0.181
+    },
+    "sec_chart": {
+      "n": 1,
+      "mean_score": 0.323,
+      "shrunk_score": 0.108
+    }
+  },
+  "by_real_data": {
+    "False": {
+      "n": 7,
+      "mean_score": 0.032,
+      "shrunk_score": 0.025
+    },
+    "True": {
+      "n": 2,
+      "mean_score": -0.111,
+      "shrunk_score": -0.055
+    }
+  },
+  "by_length": {
+    "over_60s": {
+      "n": 6,
+      "mean_score": 0.259,
+      "shrunk_score": 0.194
+    },
     "under_40s": {
       "n": 1,
-      "mean_score": -1.268,
-      "shrunk_score": -0.423
+      "mean_score": -1.333,
+      "shrunk_score": -0.444
     },
     "40_60s": {
       "n": 2,
-      "mean_score": -0.101,
-      "shrunk_score": -0.051
+      "mean_score": -0.111,
+      "shrunk_score": -0.055
     }
   },
   "top_videos": [
@@ -133,7 +138,7 @@
       "topic": "Capital budgeting, part 1 of 2: the NPV rule",
       "views": 36,
       "avg_view_pct": 274.6,
-      "score": 1.675,
+      "score": 1.759,
       "category": "corporate",
       "hook_style": "myth_bust"
     },
@@ -142,7 +147,7 @@
       "topic": "Financial statement analysis: income statement and profitability",
       "views": 41,
       "avg_view_pct": 86.2,
-      "score": 0.312,
+      "score": 0.323,
       "category": "fsa",
       "hook_style": "surprising_number"
     },
@@ -151,7 +156,7 @@
       "topic": "Capital budgeting \u2013 IRR and its pitfalls",
       "views": 72,
       "avg_view_pct": 27.4,
-      "score": 0.242,
+      "score": 0.248,
       "category": "corporate",
       "hook_style": "myth_bust"
     },
@@ -160,17 +165,17 @@
       "topic": "mortgages",
       "views": 50,
       "avg_view_pct": 18.1,
-      "score": 0.086,
+      "score": 0.085,
       "category": "debt_and_loans",
       "hook_style": "surprising_number"
     },
     {
-      "title": "Future Value: How Money Grows with Compounding #Shorts",
-      "topic": "Future Value and Compounding",
-      "views": 28,
-      "avg_view_pct": 37.4,
-      "score": -0.015,
-      "category": "quant",
+      "title": "Dividend Discount Model Part 1 \u2013 Gordon Growth Formula #Shorts",
+      "topic": "Equity investments: valuing shares",
+      "views": 32,
+      "avg_view_pct": 39.0,
+      "score": 0.03,
+      "category": "equity",
       "hook_style": "question"
     }
   ],
@@ -180,7 +185,7 @@
       "topic": "Inflation and purchasing power",
       "views": 6,
       "avg_view_pct": 28.6,
-      "score": -0.514,
+      "score": -0.544,
       "category": "economics",
       "hook_style": "real_data_reveal"
     },
@@ -189,7 +194,7 @@
       "topic": "inflation_and_rates",
       "views": 4,
       "avg_view_pct": 53.4,
-      "score": -0.518,
+      "score": -0.547,
       "category": "inflation_and_rates",
       "hook_style": "mistake_warning"
     },
@@ -198,7 +203,7 @@
       "topic": "company_financials",
       "views": 0,
       "avg_view_pct": 0.0,
-      "score": -1.268,
+      "score": -1.333,
       "category": "company_financials",
       "hook_style": "what_if"
     }

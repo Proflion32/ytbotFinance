@@ -302,7 +302,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 32,
+      "avg_view_pct": 39.0,
+      "avg_view_s": 28.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-17..2026-11-20"
+    }
   },
   {
     "date": "2026-11-18",
@@ -427,6 +437,32 @@
     ],
     "uses_real_data": false,
     "duration_s": 72.2,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-23",
+    "video_id": "PvAX3plb1cQ",
+    "title": "Diversification Part 1 \u2013 How Correlation Lowers Portfolio Risk #Shorts",
+    "topic": "Portfolio management: risk, return, diversification and CAPM",
+    "lesson": "pm-diversification",
+    "category": "portfolio",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "point",
+      "equation",
+      "point",
+      "portfolio",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 83.0,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
