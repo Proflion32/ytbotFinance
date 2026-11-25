@@ -373,7 +373,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 20,
+      "avg_view_pct": 69.0,
+      "avg_view_s": 44.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-19..2026-11-22"
+    }
   },
   {
     "date": "2026-11-20",
@@ -503,6 +513,31 @@
     "duration_s": 82.8,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-25",
+    "video_id": "m7TYFIEWbyQ",
+    "title": "Why $10,000 Becomes Much Less After 10 Years #Shorts",
+    "topic": "Present value and discounting",
+    "lesson": "tvm-pv",
+    "category": "quant",
+    "hook_style": "surprising_number",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "present_value",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 75.6,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
   }
