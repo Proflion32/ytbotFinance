@@ -410,7 +410,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 14,
+      "avg_view_pct": 28.7,
+      "avg_view_s": 24.0,
+      "likes": 1,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-20..2026-11-23"
+    }
   },
   {
     "date": "2026-11-21",
@@ -536,6 +546,32 @@
     ],
     "uses_real_data": false,
     "duration_s": 75.6,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-26",
+    "video_id": "fEDR24wN8Dw",
+    "title": "Fed Funds Rate: How the Central Bank Guides the Economy #Shorts",
+    "topic": "Economics: policy rate and its macro impact",
+    "lesson": "econ-policy-rate",
+    "category": "economics",
+    "hook_style": "real_data_reveal",
+    "primary_format": "fred_chart",
+    "scene_types": [
+      "hook",
+      "fred_chart",
+      "point",
+      "point",
+      "equation",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 62.8,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
