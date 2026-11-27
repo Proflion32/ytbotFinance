@@ -445,7 +445,17 @@
     "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 14,
+      "avg_view_pct": 32.2,
+      "avg_view_s": 18.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-21..2026-11-24"
+    }
   },
   {
     "date": "2026-11-22",
@@ -573,6 +583,31 @@
     "uses_real_data": true,
     "duration_s": 62.8,
     "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-27",
+    "video_id": "ek_ykCzjV2A",
+    "title": "Net profit margin explained with real company data #Shorts",
+    "topic": "Financial statement analysis: net profit margin",
+    "lesson": "fsa-net-margin",
+    "category": "fsa",
+    "hook_style": "question",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "company_compare",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 59.4,
+    "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
