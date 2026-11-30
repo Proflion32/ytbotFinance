@@ -554,7 +554,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 0,
+      "avg_view_pct": 0.0,
+      "avg_view_s": 0.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-24..2026-11-27"
+    }
   },
   {
     "date": "2026-11-25",
@@ -677,6 +687,30 @@
     ],
     "uses_real_data": false,
     "duration_s": 62.5,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-11-30",
+    "video_id": "Xt60CzgFKc0",
+    "title": "10\u2011Year Treasury Yield: Myth Busted #Shorts",
+    "topic": "Economics: inflation, interest rates and the business cycle",
+    "lesson": "econ-10y",
+    "category": "economics",
+    "hook_style": "myth_bust",
+    "primary_format": "fred_chart",
+    "scene_types": [
+      "hook",
+      "point",
+      "fred_chart",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 84.0,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
