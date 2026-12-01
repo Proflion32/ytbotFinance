@@ -750,5 +750,29 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-02",
+    "video_id": "N_qoqk7IEqQ",
+    "title": "R&D Expense Myth Busted: Why US GAAP Lowers Profit #Shorts",
+    "topic": "Financial statement analysis",
+    "lesson": "fsa-rnd",
+    "category": "fsa",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "sec_chart",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 63.7,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
