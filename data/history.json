@@ -589,7 +589,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 3,
+      "avg_view_pct": 82.2,
+      "avg_view_s": 62.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-25..2026-11-28"
+    }
   },
   {
     "date": "2026-11-26",
@@ -711,6 +721,31 @@
     ],
     "uses_real_data": true,
     "duration_s": 84.0,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-01",
+    "video_id": "oo9-f2Y7h-A",
+    "title": "WACC Explained: How the Hurdle Rate Is Calculated #Shorts",
+    "topic": "Weighted Average Cost of Capital (WACC)",
+    "lesson": "cb-wacc",
+    "category": "corporate",
+    "hook_style": "surprising_number",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "wacc",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 72.1,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
