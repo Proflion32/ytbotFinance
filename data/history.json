@@ -660,7 +660,17 @@
     "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 16,
+      "avg_view_pct": 35.6,
+      "avg_view_s": 21.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-27..2026-11-30"
+    }
   },
   {
     "date": "2026-11-28",
@@ -809,6 +819,33 @@
     "duration_s": 63.8,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-04",
+    "video_id": "aTprwaAU57A",
+    "title": "Duration Part 1 \u2013 Macaulay Duration Explained #Shorts",
+    "topic": "Bond duration basics",
+    "lesson": "fi-duration",
+    "category": "fixed_income",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "point",
+      "equation",
+      "bond",
+      "point",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 65.8,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
   }
