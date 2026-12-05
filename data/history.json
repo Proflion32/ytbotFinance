@@ -695,7 +695,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 4,
+      "avg_view_pct": 22.5,
+      "avg_view_s": 15.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-28..2026-12-01"
+    }
   },
   {
     "date": "2026-11-29",
@@ -720,7 +730,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 15,
+      "avg_view_pct": 57.5,
+      "avg_view_s": 36.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-29..2026-12-02"
+    }
   },
   {
     "date": "2026-11-30",
@@ -846,6 +866,34 @@
     "duration_s": 65.8,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-05",
+    "video_id": "MLxHL9dP08s",
+    "title": "Duration Part 2 \u2013 Modified Duration & Price Risk #Shorts",
+    "topic": "Fixed income: modified duration and price risk",
+    "lesson": "fi-mod-duration",
+    "category": "fixed_income",
+    "hook_style": "question",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "point",
+      "equation",
+      "equation",
+      "bond",
+      "point",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 93.3,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
   }
