@@ -764,7 +764,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 7,
+      "avg_view_pct": 7.9,
+      "avg_view_s": 6.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-11-30..2026-12-03"
+    }
   },
   {
     "date": "2026-12-01",
@@ -892,6 +902,31 @@
     ],
     "uses_real_data": false,
     "duration_s": 93.3,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-06",
+    "video_id": "m06E1pq4Nao",
+    "title": "Short Call Writer: Premium Only, Unlimited Loss #Shorts",
+    "topic": "Derivatives: option writer payoff",
+    "lesson": "dv-short",
+    "category": "derivatives",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "option",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 64.7,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
