@@ -799,7 +799,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 45,
+      "avg_view_pct": 38.9,
+      "avg_view_s": 28.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-01..2026-12-04"
+    }
   },
   {
     "date": "2026-12-02",
@@ -823,7 +833,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 9,
+      "avg_view_pct": 8.8,
+      "avg_view_s": 5.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-01..2026-12-04"
+    }
   },
   {
     "date": "2026-12-03",
@@ -927,6 +947,32 @@
     ],
     "uses_real_data": false,
     "duration_s": 64.7,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-07",
+    "video_id": "p-CfPSfPKfo",
+    "title": "Systematic Risk Myth Busted: Why Only Beta Earns a Premium #Shorts",
+    "topic": "Portfolio management \u2013 systematic vs unsystematic risk",
+    "lesson": "pm-systematic",
+    "category": "portfolio",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "point",
+      "equation",
+      "capm",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 80.5,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
