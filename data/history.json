@@ -870,7 +870,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 153,
+      "avg_view_pct": 17.8,
+      "avg_view_s": 11.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-02..2026-12-05"
+    }
   },
   {
     "date": "2026-12-04",
@@ -897,7 +907,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 16,
+      "avg_view_pct": 31.5,
+      "avg_view_s": 20.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-03..2026-12-06"
+    }
   },
   {
     "date": "2026-12-05",
@@ -925,7 +945,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 9,
+      "avg_view_pct": 49.2,
+      "avg_view_s": 46.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-05..2026-12-08"
+    }
   },
   {
     "date": "2026-12-06",
@@ -950,7 +980,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 6,
+      "avg_view_pct": 26.7,
+      "avg_view_s": 17.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-06..2026-12-09"
+    }
   },
   {
     "date": "2026-12-07",
@@ -975,6 +1015,31 @@
     "duration_s": 80.5,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-12",
+    "video_id": "TGAUE5dirsM",
+    "title": "What If You Borrow $10,000? Calculate the Loan Payment #Shorts",
+    "topic": "Quantitative methods: time value of money and rates of return",
+    "lesson": "tvm-annuity",
+    "category": "quant",
+    "hook_style": "what_if",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "loan",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 73.5,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
   }
