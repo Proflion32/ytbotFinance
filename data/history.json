@@ -1016,7 +1016,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 13,
+      "avg_view_pct": 61.9,
+      "avg_view_s": 50.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-07..2026-12-10"
+    }
   },
   {
     "date": "2026-12-12",
@@ -1040,6 +1050,30 @@
     "duration_s": 73.5,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-13",
+    "video_id": "Ja36fD1tfgI",
+    "title": "Why Unemployment Lags the Business Cycle #Shorts",
+    "topic": "Economics: unemployment and the business cycle",
+    "lesson": "econ-unemployment",
+    "category": "economics",
+    "hook_style": "real_data_reveal",
+    "primary_format": "fred_chart",
+    "scene_types": [
+      "hook",
+      "point",
+      "fred_chart",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 62.3,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
   }
