@@ -1076,5 +1076,30 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-14",
+    "video_id": "pqmaEMXg5A4",
+    "title": "Why Debt Is Cheaper: The Interest Tax Shield Explained #Shorts",
+    "topic": "Corporate finance",
+    "lesson": "cb-tax-shield",
+    "category": "corporate",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "wacc",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 71.5,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
