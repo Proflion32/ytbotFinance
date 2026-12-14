@@ -1101,5 +1101,33 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-15",
+    "video_id": "gdVBdJ-AQOc",
+    "title": "Operating vs Net Margin: Why Both Matter #Shorts",
+    "topic": "Operating margin vs net margin",
+    "lesson": "fsa-operating-margin",
+    "category": "fsa",
+    "hook_style": "real_data_reveal",
+    "primary_format": "company_compare",
+    "scene_types": [
+      "hook",
+      "company_compare",
+      "point",
+      "equation",
+      "company_compare",
+      "point",
+      "equation",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 77.6,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
