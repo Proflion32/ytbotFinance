@@ -1129,5 +1129,30 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-16",
+    "video_id": "Rpbbpdg0QkY",
+    "title": "P/E Ratio Myth Busted \u2013 What It Really Means #Shorts",
+    "topic": "Equity pricing insight",
+    "lesson": "eq-pe",
+    "category": "equity",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "sec_chart",
+      "ddm",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 79.2,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
