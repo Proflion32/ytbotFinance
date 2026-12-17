@@ -1179,5 +1179,29 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-18",
+    "video_id": "ZDb6j549POA",
+    "title": "Exact Fisher Relation: Nominal vs Real Return #Shorts",
+    "topic": "Finance fundamentals: nominal vs real rates",
+    "lesson": "real-return",
+    "category": "quant",
+    "hook_style": "question",
+    "primary_format": "fred_chart",
+    "scene_types": [
+      "hook",
+      "fred_chart",
+      "equation",
+      "real_return",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 54.0,
+    "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
