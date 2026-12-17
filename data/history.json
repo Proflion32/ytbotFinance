@@ -1154,5 +1154,30 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-17",
+    "video_id": "t4ZoLeZ9M2U",
+    "title": "Security Market Line Myth Busted \u2013 Spot Undervalued Stocks #Shorts",
+    "topic": "Security Market Line",
+    "lesson": "pm-sml",
+    "category": "portfolio",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "capm",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 67.4,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
