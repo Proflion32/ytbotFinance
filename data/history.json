@@ -1051,7 +1051,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 2,
+      "avg_view_pct": 26.9,
+      "avg_view_s": 19.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-12..2026-12-15"
+    }
   },
   {
     "date": "2026-12-13",
@@ -1201,6 +1211,33 @@
     "duration_s": 54.0,
     "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-19",
+    "video_id": "x-i5LPzvvAI",
+    "title": "CAPM Cost of Equity Myth Busted #Shorts",
+    "topic": "Cost of Equity \u2013 CAPM",
+    "lesson": "cb-cost-equity",
+    "category": "corporate",
+    "hook_style": "myth_bust",
+    "primary_format": "fred_chart",
+    "scene_types": [
+      "hook",
+      "point",
+      "fred_chart",
+      "point",
+      "equation",
+      "capm",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 94.5,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
   }
