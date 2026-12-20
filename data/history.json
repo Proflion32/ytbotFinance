@@ -1120,7 +1120,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 21,
+      "avg_view_pct": 86.3,
+      "avg_view_s": 62.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-14..2026-12-17"
+    }
   },
   {
     "date": "2026-12-15",
@@ -1148,7 +1158,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 4,
+      "avg_view_pct": 11.1,
+      "avg_view_s": 8.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-14..2026-12-17"
+    }
   },
   {
     "date": "2026-12-16",
@@ -1272,6 +1292,31 @@
     ],
     "uses_real_data": false,
     "duration_s": 68.4,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-21",
+    "video_id": "6V1Rpw3H0UQ",
+    "title": "Rule of 72: Quick Doubling Estimate and Accuracy Check #Shorts",
+    "topic": "Quantitative methods \u2013 rates of return",
+    "lesson": "rule-72",
+    "category": "quant",
+    "hook_style": "question",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "rule72",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 82.0,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
