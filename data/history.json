@@ -1193,7 +1193,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 6,
+      "avg_view_pct": 9.2,
+      "avg_view_s": 7.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-15..2026-12-18"
+    }
   },
   {
     "date": "2026-12-17",
@@ -1319,6 +1329,31 @@
     "duration_s": 82.0,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-22",
+    "video_id": "SDlq7mm1XQw",
+    "title": "Zero\u2011Coupon Bond Pricing & Duration #Shorts",
+    "topic": "Zero\u2011Coupon Bond Basics",
+    "lesson": "fi-zero",
+    "category": "fixed_income",
+    "hook_style": "what_if",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "present_value",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 64.0,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
   }
