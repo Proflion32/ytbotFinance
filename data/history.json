@@ -1356,5 +1356,29 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-23",
+    "video_id": "zyr03ylcVOo",
+    "title": "Recurring 2\u2011and\u201120 Fees Erode Hedge Fund Returns #Shorts",
+    "topic": "Alternative investment fees impact",
+    "lesson": "alt-fees",
+    "category": "alternatives",
+    "hook_style": "mistake_warning",
+    "primary_format": "compare_growth",
+    "scene_types": [
+      "hook",
+      "point",
+      "compare_growth",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 43.4,
+    "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
