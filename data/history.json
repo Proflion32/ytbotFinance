@@ -1228,7 +1228,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 9,
+      "avg_view_pct": 37.6,
+      "avg_view_s": 25.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-17..2026-12-20"
+    }
   },
   {
     "date": "2026-12-18",
@@ -1252,7 +1262,17 @@
     "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 8,
+      "avg_view_pct": 15.6,
+      "avg_view_s": 8.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-17..2026-12-20"
+    }
   },
   {
     "date": "2026-12-19",
@@ -1377,6 +1397,31 @@
     "uses_real_data": false,
     "duration_s": 43.4,
     "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-24",
+    "video_id": "MH4PtL62pJM",
+    "title": "Long Call: Payoff vs Profit \u2013 Avoid the Classic Trap #Shorts",
+    "topic": "Derivatives",
+    "lesson": "dv-long-call",
+    "category": "derivatives",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "option",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 64.7,
+    "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
