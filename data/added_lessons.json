@@ -1,0 +1,9 @@
+[
+  {
+    "id": "bot-phillips-curve-inflation-unemployment-tr",
+    "area": "economics",
+    "title": "Phillips Curve: Inflation‑Unemployment Trade‑off",
+    "teach": "The Phillips curve describes the short‑run inverse relationship between inflation (π) and unemployment (u): π_t = π_t^e - β(u_t‑u_n), where π_t^e is expected inflation, u_n the natural rate, and β>0 the sensitivity. Use a fred_chart scene to plot US inflation and unemployment together, highlighting the negative slope. Exam trap: treating the Phillips curve as a permanent policy tool—students often assume raising unemployment always reduces inflation, ignoring the long‑run vertical (NAIRU) curve where no trade‑off exists.",
+    "made_by": "bot"
+  }
+]

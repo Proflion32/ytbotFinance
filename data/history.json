@@ -1299,7 +1299,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 22,
+      "avg_view_pct": 30.3,
+      "avg_view_s": 28.0,
+      "likes": 1,
+      "comments": 0,
+      "shares": 0,
+      "subs": 1,
+      "window": "2026-12-18..2026-12-21"
+    }
   },
   {
     "date": "2026-12-20",
@@ -1423,6 +1433,32 @@
     "duration_s": 64.7,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-25",
+    "video_id": "AOd0NRrtjSc",
+    "title": "Phillips Curve: Why Inflation Drops When Unemployment Rises #Shorts",
+    "topic": "Macroeconomics: Short\u2011Run Inflation\u2011Unemployment Relationship",
+    "lesson": "bot-phillips-curve-inflation-unemployment-tr",
+    "category": "economics",
+    "hook_style": "real_data_reveal",
+    "primary_format": "fred_chart",
+    "scene_types": [
+      "hook",
+      "fred_chart",
+      "fred_chart",
+      "point",
+      "equation",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 82.8,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
   }
