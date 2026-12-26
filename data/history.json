@@ -1508,5 +1508,30 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-27",
+    "video_id": "iJjMQuGSObw",
+    "title": "Residual Income Model: Value a Stock with Book and Earnings #Shorts",
+    "topic": "Equity Valuation",
+    "lesson": "bot-residual-income-model-for-share-valuatio",
+    "category": "equity",
+    "hook_style": "what_if",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "present_value",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 64.9,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
