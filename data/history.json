@@ -1533,5 +1533,31 @@
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-28",
+    "video_id": "tzq5tCSz1Uw",
+    "title": "Long Put: Payoff, Profit and the Limited Gain Myth Busted #Shorts",
+    "topic": "Derivatives",
+    "lesson": "dv-long-put",
+    "category": "derivatives",
+    "hook_style": "myth_bust",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "option",
+      "point",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 55.9,
+    "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
