@@ -12,5 +12,12 @@
     "title": "Residual Income Model for Share Valuation",
     "teach": "The Residual Income Model (RIM) values a stock as its current book value plus the present value of future residual incomes, where residual income = net income – (r × book value). Formula: P₀ = B₀ + Σ_{t=1}^{∞} [ (NI_t – r·B_{t‑1}) / (1+r)^t ]. Use a present_value scene (to discount the residual income stream) and an equation scene (to display the formula). Exam trap: students often plug earnings (NI) without subtracting the equity charge r·B_{t‑1}, overstating value because they ignore the cost of capital on the book equity.",
     "made_by": "bot"
+  },
+  {
+    "id": "bot-efficient-frontier-the-optimal-risky-por",
+    "area": "portfolio",
+    "title": "Efficient Frontier & the Optimal Risky Portfolio",
+    "teach": "Definition: The efficient frontier is the set of portfolios that deliver the highest expected return for each level of risk (σ) or the lowest risk for each expected return, derived from the feasible set of portfolios (illustrated here with two‑asset combinations). Formula: Expected return = w₁ E[R₁] + w₂ E[R₂]; Variance = w₁²σ₁² + w₂²σ₂² + 2w₁w₂σ₁σ₂ρ₁₂ (σ = √variance). The portfolio with the highest Sharpe ratio = (E[Rₚ] − R_f)/σₚ is the tangency (optimal risky) portfolio; a line from the risk‑free rate through this point is the capital market line. Use a graph scene to plot risk‑return points and an equation scene for the formulas. Exam trap: omitting the 2w₁w₂σ₁σ₂ρ₁₂ covariance term when computing portfolio variance, which understates risk and can lead to an incorrect optimal weight.",
+    "made_by": "bot"
   }
 ]
