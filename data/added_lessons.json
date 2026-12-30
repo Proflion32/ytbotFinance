@@ -19,5 +19,12 @@
     "title": "Efficient Frontier & the Optimal Risky Portfolio",
     "teach": "Definition: The efficient frontier is the set of portfolios that deliver the highest expected return for each level of risk (σ) or the lowest risk for each expected return, derived from the feasible set of portfolios (illustrated here with two‑asset combinations). Formula: Expected return = w₁ E[R₁] + w₂ E[R₂]; Variance = w₁²σ₁² + w₂²σ₂² + 2w₁w₂σ₁σ₂ρ₁₂ (σ = √variance). The portfolio with the highest Sharpe ratio = (E[Rₚ] − R_f)/σₚ is the tangency (optimal risky) portfolio; a line from the risk‑free rate through this point is the capital market line. Use a graph scene to plot risk‑return points and an equation scene for the formulas. Exam trap: omitting the 2w₁w₂σ₁σ₂ρ₁₂ covariance term when computing portfolio variance, which understates risk and can lead to an incorrect optimal weight.",
     "made_by": "bot"
+  },
+  {
+    "id": "bot-taylor-rule-how-the-fed-sets-interest-ra",
+    "area": "economics",
+    "title": "Taylor Rule: How the Fed Sets Interest Rates",
+    "teach": "The Taylor Rule prescribes the target short‑term nominal rate as i = r* + π + 0.5(π‑π*) + 0.5(y‑y*), where r* is the equilibrium real rate, π is current inflation, π* the inflation target, and (y‑y*) the output gap as a percent of potential GDP. Use a fred_chart scene to plot inflation and the Fed funds rate and overlay the rule’s implied rate. Exam trap: forgetting the output‑gap term or using the real rate instead of the nominal target, which understates the prescribed policy rate.",
+    "made_by": "bot"
   }
 ]

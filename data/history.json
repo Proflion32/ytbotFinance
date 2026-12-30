@@ -1510,7 +1510,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 11,
+      "avg_view_pct": 53.5,
+      "avg_view_s": 44.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-24..2026-12-27"
+    }
   },
   {
     "date": "2026-12-26",
@@ -1614,6 +1624,30 @@
     "duration_s": 96.8,
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-30",
+    "video_id": "1kW3ypJBq3w",
+    "title": "Taylor Rule: How the Fed Sets Rates (Shorts) #Shorts",
+    "topic": "Monetary Policy Mechanics",
+    "lesson": "bot-taylor-rule-how-the-fed-sets-interest-ra",
+    "category": "economics",
+    "hook_style": "surprising_number",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "fred_chart",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 79.7,
+    "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
   }
