@@ -1650,5 +1650,29 @@
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
+  },
+  {
+    "date": "2026-12-31",
+    "video_id": "WRmF9puPwe8",
+    "title": "APV Mistake: Discount Tax Shield Wrong and Lose Project Value #Shorts",
+    "topic": "Adjusted Present Value (APV) Method",
+    "lesson": "bot-adjusted-present-value-apv-method-for-ca",
+    "category": "corporate",
+    "hook_style": "mistake_warning",
+    "primary_format": "present_value",
+    "scene_types": [
+      "hook",
+      "point",
+      "present_value",
+      "equation",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 55.2,
+    "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
   }
 ]
