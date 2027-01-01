@@ -1547,7 +1547,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 5,
+      "avg_view_pct": 42.2,
+      "avg_view_s": 30.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-26..2026-12-29"
+    }
   },
   {
     "date": "2026-12-27",
@@ -1572,7 +1582,17 @@
     "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:explore",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 19,
+      "avg_view_pct": 67.8,
+      "avg_view_s": 44.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-26..2026-12-29"
+    }
   },
   {
     "date": "2026-12-28",
@@ -1671,6 +1691,33 @@
     "uses_real_data": false,
     "duration_s": 55.2,
     "length_bucket": "40_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2027-01-01",
+    "video_id": "5LZVosWRmbU",
+    "title": "Gross Profit Margin: Avoid the Classic Mistake #Shorts",
+    "topic": "Profitability ratios",
+    "lesson": "bot-gross-profit-margin-definition-calculati",
+    "category": "fsa",
+    "hook_style": "mistake_warning",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "point",
+      "equation",
+      "sec_chart",
+      "point",
+      "point",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": true,
+    "duration_s": 76.1,
+    "length_bucket": "over_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"

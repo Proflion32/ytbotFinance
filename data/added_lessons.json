@@ -33,5 +33,12 @@
     "title": "Adjusted Present Value (APV) method for capital budgeting",
     "teach": "The APV method values a project by adding the NPV of its cash flows assuming all‑equity financing to the present value of financing side effects (usually the tax shield). Formula: APV = \\(\\sum_{t=1}^{T} \\frac{CF_t}{(1+r_{U})^t}\\) + \\(\\sum_{t=1}^{T} \\frac{Tax\\,Shield_t}{(1+r_{D})^t}\\), where \\(r_{U}\\) is the unlevered cost of capital (the discount rate for an all‑equity financed project) and \\(r_{D}\\) the cost of debt. Use a present_value scene for the project NPV and an equation scene for the APV formula. Exam trap: students often discount the tax shield at the WACC instead of the appropriate cost of debt (or unlevered rate), which either understates or double‑counts the benefit and leads to a wrong project valuation.",
     "made_by": "bot"
+  },
+  {
+    "id": "bot-gross-profit-margin-definition-calculati",
+    "area": "fsa",
+    "title": "Gross profit margin: definition, calculation, and exam pitfalls",
+    "teach": "Gross profit margin measures how efficiently a firm turns revenue into gross profit; Gross profit = Revenue – COGS and Gross margin = Gross profit ÷ Revenue. Show the formula with an equation scene and illustrate using a sec_chart of a real company’s revenue and COGS. Exam trap: students often confuse gross margin with operating or net margin by mistakenly subtracting SG&A or interest expenses—gross margin only excludes COGS, so using other expenses understates the margin.",
+    "made_by": "bot"
   }
 ]
