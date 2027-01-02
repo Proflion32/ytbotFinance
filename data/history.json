@@ -1618,7 +1618,17 @@
     "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
-    "voice": "orpheus"
+    "voice": "orpheus",
+    "metrics": {
+      "views": 12,
+      "avg_view_pct": 37.3,
+      "avg_view_s": 20.0,
+      "likes": 0,
+      "comments": 0,
+      "shares": 0,
+      "subs": 0,
+      "window": "2026-12-27..2026-12-30"
+    }
   },
   {
     "date": "2026-12-29",
@@ -1718,6 +1728,31 @@
     "uses_real_data": true,
     "duration_s": 76.1,
     "length_bucket": "over_60s",
+    "selection_mode": "curriculum, hook:exploit",
+    "privacy": "public",
+    "voice": "orpheus"
+  },
+  {
+    "date": "2027-01-02",
+    "video_id": "68aZiBdTwPA",
+    "title": "Dividend Discount Model Part 1 \u2013 Gordon Growth Formula #Shorts",
+    "topic": "Equity valuation: Gordon growth model",
+    "lesson": "eq-ddm",
+    "category": "equity",
+    "hook_style": "what_if",
+    "primary_format": "equation",
+    "scene_types": [
+      "hook",
+      "point",
+      "equation",
+      "point",
+      "ddm",
+      "point",
+      "outro"
+    ],
+    "uses_real_data": false,
+    "duration_s": 51.9,
+    "length_bucket": "40_60s",
     "selection_mode": "curriculum, hook:exploit",
     "privacy": "public",
     "voice": "orpheus"
